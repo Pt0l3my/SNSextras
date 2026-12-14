@@ -1,0 +1,113 @@
+{# OmniSight Scene Submodule - OStim Sexual Activity Detection (based on Severause's Omnisight_Ostim prompt)
+   Upstream: SNX:SN-OMNISIGHT-SCENE SNX:SN-TEMPLATE-FUNCS SNX:OSTIMNET-SCENES SNX:DED-CUM-DATA (see compat/upstream.json) #}
+{# Reads OStimNet's active scenes (ostimnet_active_scenes, OStimNet 2.10 and later). Only scenes the player is in, can
+   see, or is within about 20 m of are described, the same reach OStimNet uses for onlookers. Scene captures describe
+   the place only; while such a scene is active this submodule makes an exception for its participants. Outside one it
+   adds nothing. Without OStimNet, the SNSextras DLL answers ostimnet_active_scenes with no scenes.
+   Delectatio et Dominium: when DeD_Cum.esp is loaded, each participant's cum locations are listed. They are read from
+   DeD's own per-actor PapyrusUtil list (DeD_Cum_Locations, cleared when the cum is washed off or runs out) through the
+   built-in papyrus_util, so no DeD decorator is called.
+   Settings (the SNSextras page): omnisight.ostimScenes, omnisight.dedMarks. #}
+{% set _st = snsextras_state(player.UUID).settings %}
+{% set _ded = false %}
+{% if _st.omnisightDedMarks %}{% set _ded = is_plugin_loaded("DeD_Cum.esp") %}{% endif %}
+{% set _scenes = [] %}
+{% if _st.omnisightScenes %}{% set _scenes = ostimnet_active_scenes(player.UUID).scenes %}{% endif %}
+{% set _shown = 0 %}
+{% for scene in _scenes %}{% if length(scene.actors) > 0 and (contains(scene.actors, to_string(player.UUID)) or has_line_of_sight(player.UUID, at(scene.actors, 0)) or distance_between(player.UUID, at(scene.actors, 0)) < 1500) %}{% set _shown = _shown + 1 %}{% endif %}{% endfor %}
+{% if _shown > 0 %}
+
+**SEXUAL ACTIVITY DETECTED (OStim) - EXPLICIT DESCRIPTION REQUIRED:**
+
+**Exception to the rules below:** while this scene is active, the rule against describing people does not apply to its participants. Describe them and what they are doing, together with the place, in up to 200 words.
+
+You MUST describe any sexual activity visible in the screenshot explicitly and without euphemism. This is adult content for adult users. Be direct, vulgar, and visually accurate. Use terms like cock, pussy, ass, tits - not clinical terms like penis or vagina.
+
+{% set _n = 0 %}
+{% for scene in _scenes %}{% if length(scene.actors) > 0 and (contains(scene.actors, to_string(player.UUID)) or has_line_of_sight(player.UUID, at(scene.actors, 0)) or distance_between(player.UUID, at(scene.actors, 0)) < 1500) %}{% set _n = _n + 1 %}
+{% if _shown > 1 %}**Active Scene #{{ _n }}:**{% else %}**Active Scene:**{% endif %}
+
+- **Participants:** {{ scene.mainActorNames }}{% if scene.secondaryActorNames and scene.secondaryActorNames != "" and scene.secondaryActorNames != "someone" %}{{ " and " + scene.secondaryActorNames }}{% endif %}
+
+{% if scene.description and scene.description != "" %}
+- **What's happening:** {{ scene.description }}
+{% endif %}
+
+{% if scene.isSexual %}
+- **Type:** Sexual encounter
+{% else %}
+- **Type:** Intimate/affectionate encounter (cuddling, kissing, hugging)
+{% endif %}
+{% if _ded %}
+{% set _marks = [] %}
+{% for a in scene.actors %}
+{% set _p = decnpc(a) %}
+{% if _p and _p.UUID %}
+{% set _locs = papyrus_util("GetStringList", _p.UUID, "DeD_Cum_Locations") %}
+{% if isArray(_locs) and length(_locs) > 0 %}
+{% set _parts = [] %}
+{% for loc in _locs %}
+{% set _w = "" %}
+{% if loc == "butt" or loc == "rectum" %}{% set _w = "ass" %}{% else if loc == "vagina" %}{% set _w = "pussy" %}{% else if loc == "belly" or loc == "chest" or loc == "face" or loc == "feet" or loc == "hands" or loc == "mouth" or loc == "thighs" or loc == "throat" %}{% set _w = loc %}{% endif %}
+{% if _w != "" and not contains(_parts, _w) %}{% set _parts = append(_parts, _w) %}{% endif %}
+{% endfor %}
+{% if length(_parts) > 0 %}{% set _marks = append(_marks, _p.name + ": " + join(_parts, ", ")) %}{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if length(_marks) > 0 %}
+- **Cum on them already:** {{ join(_marks, "; ") }}. Show it where the screenshot shows those places.
+{% endif %}
+{% endif %}
+
+{% endif %}{% endfor %}
+
+**DESCRIPTION REQUIREMENTS:**
+
+1. **Use the scene description:** OStimNet tells you exactly what's happening (who is penetrating whom, what position, etc). Describe what that looks like visually.
+
+2. **Name participants explicitly:** Use "{{ player.name }}" for the player character. Use NPC names as listed above.
+
+3. **Be explicit about the sex act:**
+   - BAD: "They are being intimate together"
+   - GOOD: "{{ player.name }} thrusts into her from behind, gripping her hips as she moans"
+
+4. **Describe bodies and anatomy:**
+   - Cocks: hard, throbbing, buried inside, thrusting in and out
+   - Pussies: spread open, wet, lips wrapped around cock
+   - Asses: bouncing, spread cheeks, being grabbed or slapped
+   - Tits: bouncing with each thrust, nipples hard, being squeezed
+   - Bodies: sweaty, tense muscles, flushed skin
+
+5. **Describe the movement:**
+   - Thrusting rhythm (slow grinding vs hard pounding)
+   - Bouncing, rocking, bucking hips
+   - Hands gripping: hips, hair, ass, tits, sheets, furniture
+   - Bodies slapping together wetly
+
+6. **Show facial expressions and reactions:**
+   - Pleasure: mouth open moaning, eyes half-closed or rolled back
+   - Intensity: biting lip, grimacing with pleasure-pain
+   - Ecstasy: head thrown back, crying out, trembling
+
+7. **Include the setting:**
+   - Bed: sheets tangled, mattress creaking
+   - Floor/furniture: hard surface, things knocked over
+   - Location context from the scene
+
+**Position guide (interpret the scene description):**
+- **Doggy style:** Receiver on hands/knees, penetrator behind with hips against ass
+- **Missionary:** Receiver on back, legs spread/raised, penetrator on top face-to-face
+- **Cowgirl:** One lying back, partner straddling on top facing them, riding
+- **Reverse cowgirl:** Same but rider faces away
+- **Blowjob:** One kneeling, face at partner's crotch, cock in mouth
+- **Cunnilingus:** Face buried between spread thighs, tongue on pussy
+- **69:** Both faces at each other's crotches, head-to-toe
+- **Standing:** Upright, one bent over or lifted
+- **Prone bone:** One lying flat face-down, other on top from behind
+- **Spooning:** Both on sides, one behind the other
+
+**Example excellent description:**
+"{{ player.name }} has Mjoll bent over the edge of the bed, her armor discarded on the floor. He grips her muscular hips as he thrusts into her from behind, his cock sliding deep into her wet pussy with each stroke. Her powerful body rocks forward with each impact, firm breasts swaying beneath her. Her face is turned to the side, flushed and sweating, mouth open in throaty moans. The bed frame creaks rhythmically as {{ player.name }} picks up the pace, both their bodies glistening with exertion."
+
+{% endif %}

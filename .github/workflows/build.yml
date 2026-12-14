@@ -43,6 +43,8 @@ jobs:
         run: |
           python -I compat/check.py
           if ($LASTEXITCODE -ne 0) { throw "compat labels out of sync" }
+          python -I tests/versions.py
+          if ($LASTEXITCODE -ne 0) { throw "version numbers out of sync" }
 
       - name: Restore vcpkg packages
         id: vcpkg-cache
@@ -114,7 +116,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item -Recurse -Force "dist\*" $stage
           New-Item -ItemType Directory -Force -Path "$stage\SKSE\Plugins" | Out-Null
-          Copy-Item -Force "$env:BUILD_DIR\SNOStimDeD.dll" "$stage\SKSE\Plugins\"
+          Copy-Item -Force "$env:BUILD_DIR\SNSextras.dll" "$stage\SKSE\Plugins\"
           Copy-Item -Force README.md "$stage\SNSextras-README.md"
           Copy-Item -Force THIRD-PARTY-NOTICES.md "$stage\SNSextras-THIRD-PARTY-NOTICES.md"
           Get-ChildItem -Recurse -File $stage | ForEach-Object { $_.FullName.Substring((Resolve-Path $stage).Path.Length + 1) }
@@ -157,7 +159,7 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
-          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(SNOStimDeD VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(SNSextras VERSION ([0-9.]+)').Matches[0].Groups[1].Value
           $out = Join-Path $env:RUNNER_TEMP "build-output"
           git init -q --object-format=sha256 $out
           Compress-Archive -Path "stage\SNSextras\*" -DestinationPath (Join-Path $out "SNSextras-v$version.zip") -Force

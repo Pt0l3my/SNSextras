@@ -70,8 +70,9 @@ int main(int argc, char** argv) {
         auto k = key(*a.at(0));
         if (actors.contains(k) && actors[k].value("scene", false)) return json{{"scene", {{"threadID", 0}}}};
         return json{{"scene", nullptr}}; });
-    env.add_callback("snod_state", 1, [&](inja::Arguments&) -> json {
-        json st = {{"omnisightScenes", true}, {"omnisightDedMarks", true}, {"cumSight", true},
+    env.add_callback("snsextras_state", 1, [&](inja::Arguments&) -> json {
+        json st = {{"omnisightModule", true}, {"dedCumModule", true}, {"pregnancyModule", true},
+                   {"omnisightScenes", true}, {"omnisightDedMarks", true}, {"cumSight", true}, {"cumAmbientCue", "latest"},
                    {"cumBlockCommenterScene", true}, {"cumBlockMarkedScene", true}, {"loadNotice", true},
                    {"pregSignsAt", 6}, {"pregSuspectAt", 15}, {"pregKnowsAt", 30}, {"pregShowsAt", 45},
                    {"pregPaternity", "suspected"}, {"pregPartnerLearns", "shows"}, {"pregThoughts", true},
@@ -79,7 +80,7 @@ int main(int argc, char** argv) {
         const json overrides = w.value("settings", json::object());
         for (auto& [k, v] : overrides.items()) st[k] = v;
         return json{{"settings", st}}; });
-    env.add_callback("snod_pregnancy", 1, [&](inja::Arguments& a) -> json {
+    env.add_callback("snsextras_pregnancy", 1, [&](inja::Arguments& a) -> json {
         const auto k = key(*a.at(0));
         if (w.contains("preg") && w["preg"].contains(k)) { json r = w["preg"][k]; r["tracked"] = true; r["fmr"] = true; return r; }
         return json{{"fmr", true}, {"tracked", false}, {"pregnant", false}, {"stage", "none"}, {"shows", false}, {"recovery", false}, {"cycle", ""}}; });

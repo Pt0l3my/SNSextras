@@ -8,7 +8,7 @@ if(NOT DEFINED VCPKG_TARGET_TRIPLET)
     set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
 endif()
 
-project(SNOStimDeD VERSION 1.1.1 LANGUAGES CXX)
+project(SNSextras VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,13 +28,20 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.rc.in ${CMAKE_CURRENT_B
 
 add_library(${PROJECT_NAME} SHARED
     src/main.cpp
+    src/Config.cpp
+    src/Versions.cpp
     src/Integration.cpp
     src/Fertility.cpp
+    src/Page.cpp
+    src/HostMagelight.cpp
+    src/HostPrisma.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/version.rc
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     src
+    include/magelight
+    include/prismaui
     include/skyrimnet
 )
 
@@ -44,6 +51,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     CommonLibSSE::CommonLibSSE
     nlohmann_json::nlohmann_json
     delayimp
+    version
 )
 
 # CommonLib is built VR-capable; nothing here calls OpenVR, but never let a flat install need openvr_api.dll.
@@ -58,6 +66,8 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     PLUGIN_VERSION_PATCH=${PROJECT_VERSION_PATCH}
     NOMINMAX
     WIN32_LEAN_AND_MEAN
+    UNICODE   # PrismaUI's header calls GetModuleHandle(L"...")
+    _UNICODE
     _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 )
 

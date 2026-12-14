@@ -1,0 +1,70 @@
+name: "sdb_cum_ambient_narr"
+description: "DeD Follow-up Prompt narration for the ambient cum cue, limited to NPCs who can see the cum and are not in an OStim scene (settings: the SNSextras page)"
+# Upstream: SNX:DED-CUM-NARRATION SNX:DED-CUM-DATA SNX:SN-TRIGGERS SNX:SN-TEMPLATE-FUNCS SNX:OSTIMNET-SCENES (see compat/upstream.json)
+
+# Replaces DeD Cum's trigger of the same name (this plugin must sit above DeD Cum).
+# DeD fires the event from a timer with no actor attached, and only while its
+# MCM "Follow-up Prompt" toggle is on. With no actor, SkyrimNet's own
+# line-of-sight perception check has nothing to test, so the content works out
+# who qualifies itself:
+#   marked  = the player or a nearby NPC whose DeD_Cum_Locations list is not
+#             empty (DeD clears it on wash or expiry, right before this event
+#             fires) and, with dedCum.blockMarkedInScene, not in an OStimNet scene;
+#   witness = a nearby NPC other than the marked person; with
+#             dedCum.blockCommenterInScene not in a scene, and with
+#             dedCum.requireSight having line of sight to the marked person.
+# With all three settings off, DeD's original line is used unchanged.
+# Only native functions are called (Papyrus decorators such as get_ded_cum only
+# resolve for the speaker or target, and a trigger has neither). When nobody
+# qualifies the content is empty, so no cum line reaches anyone. SkyrimNet's
+# API documents an empty narration as an ephemeral event that is not saved;
+# its speaker check may still run and should pick no one.
+
+eventCriteria:
+  eventType: "sdb_cum_ambient_narr"
+
+response:
+  type: "direct_narration"
+  content: |-
+    {%- set _st = snsextras_state(player.UUID).settings -%}
+    {%- if not _st.cumSight and not _st.cumBlockCommenterScene and not _st.cumBlockMarkedScene -%}
+    People feel the need to express their reaction to the cum covered person, and begin to make comments.
+    {%- else -%}
+    {%- set _cands = [] -%}
+    {%- set _cands = append(_cands, player) -%}
+    {%- for c in get_nearby_npc_list(player.UUID) -%}{%- if c.UUID != player.UUID -%}{%- set _cands = append(_cands, c) -%}{%- endif -%}{%- endfor -%}
+    {%- set _marked = [] -%}
+    {%- for c in _cands -%}
+    {%- set _l = papyrus_util("GetStringList", c.UUID, "DeD_Cum_Locations") -%}
+    {%- if isArray(_l) and length(_l) > 0 -%}
+    {%- set _ok = true -%}
+    {%- if _st.cumBlockMarkedScene -%}{%- if ostimnet_actor_scene(c.UUID).scene -%}{%- set _ok = false -%}{%- endif -%}{%- endif -%}
+    {%- if _ok -%}{%- set _marked = append(_marked, c) -%}{%- endif -%}
+    {%- endif -%}
+    {%- endfor -%}
+    {%- set _free = [] -%}
+    {%- if length(_marked) > 0 -%}
+    {%- for c in _cands -%}{%- if c.UUID != player.UUID -%}
+    {%- set _ok = true -%}
+    {%- if _st.cumBlockCommenterScene -%}{%- if ostimnet_actor_scene(c.UUID).scene -%}{%- set _ok = false -%}{%- endif -%}{%- endif -%}
+    {%- if _ok -%}{%- set _free = append(_free, c) -%}{%- endif -%}
+    {%- endif -%}{%- endfor -%}
+    {%- endif -%}
+    {%- set _lines = [] -%}
+    {%- for m in _marked -%}
+    {%- set _seers = [] -%}
+    {%- for w in _free -%}{%- if w.UUID != m.UUID -%}
+    {%- set _ok = true -%}
+    {%- if _st.cumSight -%}{%- if not has_line_of_sight(w.UUID, m.UUID) -%}{%- set _ok = false -%}{%- endif -%}{%- endif -%}
+    {%- if _ok -%}{%- set _seers = append(_seers, w.name) -%}{%- endif -%}
+    {%- endif -%}{%- endfor -%}
+    {%- if length(_seers) > 0 -%}{%- set _lines = append(_lines, join(_seers, ", ") + " can see the cum on " + m.name) -%}{%- endif -%}
+    {%- endfor -%}
+    {%- if length(_lines) > 0 -%}{{ join(_lines, "; ") }}. They feel the need to express their reaction and may comment on it.{% if _st.cumSight %}{{ " No one else nearby can see it." }}{% endif %}{%- endif -%}
+    {%- endif -%}
+
+audience: "nearby_npcs"
+enabled: true
+probability: 1
+cooldownSeconds: 30
+priority: 7

@@ -14,7 +14,7 @@
 // Fertility Mode Reloaded keeps its tracking data in parallel arrays on the _JSW_BB_Storage quest script
 // (TrackedActors, LastConception, CurrentFather, ...) and its settings in GlobalVariables. They are read here on the game
 // thread every 10 seconds while a save is loaded, through the Papyrus VM; no FMR code runs. Each tracked woman's facts
-// are cached by SkyrimNet UUID for snod_pregnancy, which SkyrimNet calls on its render workers.
+// are cached by SkyrimNet UUID for snsextras_pregnancy, which SkyrimNet calls on its render workers.
 //
 // Staging: progress = days since conception / FMR's PregnancyDuration. The settings place, as a share of that length,
 // the first signs she cannot explain, the point she starts to wonder, the point she is sure, and the point others can
@@ -33,7 +33,9 @@ namespace
     constexpr auto kUtilityScript = "_JSW_BB_Utility";
     constexpr auto kConfigScript = "_JSW_BB_ConfigQuestScript";
     constexpr RE::FormID kPregnancyDurationGlobal = 0xD66;   // Fertility Mode.esm's PregnancyDuration global
-    constexpr const char* kEventType = "snod_pregnancy";
+    constexpr RE::FormID kVarianceEnabledGlobal = 0x2666C;   // PregnancyVarianceEnabled
+    constexpr RE::FormID kVariancePercentGlobal = 0x2666D;   // PregnancyVariancePercent
+    constexpr const char* kEventType = "snsextras_pregnancy";
 
     // SNX:MARAS-EVENT-SCHEMA SNX:MARAS-ANNOUNCE: kMarasFields must equal MARAS's field list; "ttm_pregnancy_announced" is its type.
     // MARAS's own ttm_event schema (TTM_MainController.RegisterSkyrimNetEventSchema): the same fields, so every MARAS
@@ -47,6 +49,9 @@ namespace
         R"json("raw":"{% if type == \"ttm_pregnancy_announced\" %}{% else %}{{msg}}{% endif %}",)json"
         R"json("compact":"{% if type == \"ttm_pregnancy_announced\" %}{% else %}{{msg}}{% endif %}",)json"
         R"json("verbose":"{{msg}}"})json";
+    // What M.A.R.A.S registers itself, put back when the announcement is no longer held back.
+    constexpr const char* kMarasOwnFormats =
+        R"json({"recent_events":"{{msg}}","raw":"{{msg}}","compact":"{{msg}}","verbose":"{{msg}}"})json";
 
     struct Facts
     {
@@ -71,6 +76,7 @@ namespace
     std::atomic_bool g_maras{ false };          // TT_MARAS.esp loaded
     std::atomic_bool g_marasHidden{ false };    // our ttm_event format is the one registered
     std::atomic_uint g_loadSerial{ 0 };
+    std::atomic<float> g_pregnancyDays{ 0.0f };   // as last read while a save was loaded
 
     std::vector<RE::TESQuest*> g_candidates;
     RE::TESQuest* g_storageQuest = nullptr;
@@ -299,7 +305,7 @@ namespace
         }
     }
 
-    // The woman's private "she wonders" / "she is sure" moment: an snod_pregnancy event only she perceives.
+    // The woman's private "she wonders" / "she is sure" moment: an snsextras_pregnancy event only she perceives.
     void Announce(const Facts& a_f, int a_stage)
     {
         if (!g_eventsReady.load() || !PublicRegisterEvent) {
@@ -348,6 +354,7 @@ namespace
             pregnancyDays = global ? global->value : 10.0f;
         }
         pregnancyDays = std::max(pregnancyDays, 0.1f);
+        g_pregnancyDays = pregnancyDays;
         const float recoveryDays = GlobalOr({ &utility, &config, &storage }, "RecoveryDuration", 10.0f);
         const int cycleLen = static_cast<int>(GlobalOr({ &storage, &utility, &config }, "CycleDuration", 28.0f));
         const int mensBegin = static_cast<int>(GlobalOr({ &utility, &config }, "MenstruationBegin", 0.0f));
@@ -461,6 +468,26 @@ namespace
 
 namespace
 {
+    // Registers ttm_event's schema: ours (the conception announcement renders as nothing) or, to undo that, M.A.R.A.S's
+    // own. Any thread.
+    bool RegisterMarasFormat(bool a_hide)
+    {
+        if (!PublicRegisterEventSchema) {
+            return false;
+        }
+        const bool ok = a_hide ?
+            PublicRegisterEventSchema(kMarasEventType, "MARAS Event",
+                "Happens on different occasions, related to marriage life (pregnancy announcements held back by SNSextras)",
+                kMarasFields, kMarasFormats, R"json({"ephemeral":false,"shortLived":true,"interrupt":false})json") :
+            PublicRegisterEventSchema(kMarasEventType, "MARAS Event", "Happens on different occasions, related to marriage life",
+                kMarasFields, kMarasOwnFormats, R"json({"ephemeral":false})json");
+        const bool was = g_marasHidden.exchange(ok && a_hide);
+        if (!ok || was != (ok && a_hide)) {
+            logger::info("MARAS announcement: ttm_event format {}", !ok ? "refused by SkyrimNet" : a_hide ? "replaced (conception announcements render as nothing)" : "back to M.A.R.A.S's own");
+        }
+        return ok;
+    }
+
     // MARAS registers ttm_event's schema from Papyrus during its maintenance pass on every load, a few seconds in.
     // Registering ours a few times after that leaves ours in place. A later load starts over.
     void HoldMarasAnnouncement()
@@ -476,18 +503,9 @@ namespace
                     return;
                 }
                 if (!Integration::CurrentSettings().pregHoldMarasAnnouncement) {
-                    if (g_marasHidden.load()) {
-                        logger::info("MARAS announcement: setting off; MARAS's own format returns with its next maintenance pass (next load)");
-                    }
-                    g_marasHidden = false;
-                    return;
+                    return;   // M.A.R.A.S's own registration stands
                 }
-                const bool ok = PublicRegisterEventSchema(kMarasEventType, "MARAS Event",
-                    "Happens on different occasions, related to marriage life (pregnancy announcements held back by SNSextras)",
-                    kMarasFields, kMarasFormats, R"json({"ephemeral":false,"shortLived":true,"interrupt":false})json");
-                if (ok != g_marasHidden.exchange(ok) || !ok) {
-                    logger::info("MARAS announcement: ttm_event format {}", ok ? "replaced (conception announcements render as nothing)" : "refused by SkyrimNet");
-                }
+                RegisterMarasFormat(true);
             }
         }).detach();
     }
@@ -562,6 +580,35 @@ namespace Fertility
     bool Reading() { return g_reading.load(); }
 
     bool MarasAnnouncementHidden() { return g_marasHidden.load(); }
+
+    void ApplyMarasHold()
+    {
+        if (!g_maras.load() || !g_worldReady.load()) {
+            return;
+        }
+        const bool hold = Integration::CurrentSettings().pregHoldMarasAnnouncement;
+        if (hold != g_marasHidden.load()) {
+            RegisterMarasFormat(hold);
+        }
+    }
+
+    float PregnancyDays()
+    {
+        if (const float d = g_pregnancyDays.load(); d > 0.0f) {
+            return d;
+        }
+        auto* dh = RE::TESDataHandler::GetSingleton();
+        auto* global = dh ? dh->LookupForm<RE::TESGlobal>(kPregnancyDurationGlobal, kPluginFile) : nullptr;
+        return global ? global->value : 0.0f;
+    }
+
+    int VariancePercent()
+    {
+        auto* dh = RE::TESDataHandler::GetSingleton();
+        auto* on = dh ? dh->LookupForm<RE::TESGlobal>(kVarianceEnabledGlobal, kPluginFile) : nullptr;
+        auto* pct = dh ? dh->LookupForm<RE::TESGlobal>(kVariancePercentGlobal, kPluginFile) : nullptr;
+        return on && pct && on->value != 0.0f ? static_cast<int>(std::lround(pct->value)) : 0;
+    }
 
     std::string StateJson(std::uint64_t a_uuid)
     {

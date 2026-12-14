@@ -4,18 +4,23 @@
 
 namespace Integration
 {
-    // Settings > Plugins > SNOStimDeD (settings/SNOStimDeD.yaml in the community.sn-ostim-ded plugin folder).
+    // The settings as the prompts and the plugin use them: SNSextras.json (edited on the SNSextras page) with every
+    // module that is switched off, or whose mod is missing, reduced to "leave that mod's behaviour as it is".
     struct Settings
     {
-        // OmniSight
+        // OmniSight (needs OStimNet)
+        bool omnisightModule = true;
         bool omnisightScenes = true;          // omnisight.ostimScenes
-        bool omnisightDedMarks = true;        // omnisight.dedMarks
-        // DeD cum comments
+        bool omnisightDedMarks = true;        // omnisight.dedMarks (also needs DeD's cum module)
+        // DeD cum comments (needs DeD's cum module). Off: DeD's own behaviour.
+        bool dedCumModule = true;
         bool cumSight = true;                 // dedCum.requireSight
         bool cumBlockCommenterScene = true;   // dedCum.blockCommenterInScene
         bool cumBlockMarkedScene = true;      // dedCum.blockMarkedInScene
-        std::string cumAmbientCue = "latest";      // dedCum.ambientCue: latest | ded | hidden
-        // Natural pregnancy (thresholds are % of FMR's pregnancy length)
+        std::string cumAmbientCue = "latest"; // dedCum.ambientCue: latest | hidden | ded
+        // Natural pregnancy (needs Fertility Mode Reloaded). Off: she knows at once and the father is named, as
+        // SeverActions and M.A.R.A.S have it. Thresholds are % of FMR's pregnancy length.
+        bool pregnancyModule = true;
         int pregSignsAt = 6;                  // pregnancy.signsAt: first signs she cannot explain
         int pregSuspectAt = 15;               // pregnancy.suspectAt: she wonders
         int pregKnowsAt = 30;                 // pregnancy.knowsAt: she is sure
@@ -29,11 +34,16 @@ namespace Integration
         bool loadNotice = true;               // general.loadNotice
     };
 
-    // Read from SkyrimNet at most once a second; safe on any thread.
+    // Safe on any thread (SkyrimNet calls the decorators on its render workers).
     Settings CurrentSettings();
 
-    // kDataLoaded: find SkyrimNet, detect OStimNet, DeD, FMR, SeverActions and MARAS, register the decorators.
+    // Everything the SNSextras page shows: settings, modules, detected mods and their versions, warnings.
+    json PageState();
+    // A change from the page: saved, then applied (DeD's ambient cue, M.A.R.A.S's announcement). Game thread.
+    void ApplySettings(const json& a_change);
+
+    // kDataLoaded: find SkyrimNet, detect the other mods, register the decorators.
     void OnDataLoaded();
-    // kPostLoadGame / kNewGame: late OStimNet check, read DeD's MCM toggles, show the load notice.
+    // kPostLoadGame / kNewGame: late checks, DeD's MCM toggles and version, the load notice.
     void OnGameLoaded();
 }

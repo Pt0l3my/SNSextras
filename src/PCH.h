@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <format>
 #include <functional>
 #include <memory>
 #include <mutex>

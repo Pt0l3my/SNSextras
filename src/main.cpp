@@ -1,9 +1,11 @@
+#include "Config.h"
 #include "Fertility.h"
 #include "Integration.h"
+#include "Page.h"
 
 SKSEPluginInfo(
     .Version = { PLUGIN_VERSION_MAJOR, PLUGIN_VERSION_MINOR, PLUGIN_VERSION_PATCH, 0 },
-    .Name = "SNOStimDeD",
+    .Name = "SNSextras",
     .Author = PLUGIN_AUTHOR,
     .SupportEmail = "",
     .StructCompatibility = SKSE::StructCompatibility::Independent,
@@ -17,7 +19,9 @@ namespace
     {
         switch (a_msg->type) {
         case SKSE::MessagingInterface::kDataLoaded:
+            Config::Load();
             Integration::OnDataLoaded();
+            Page::Init();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
             Fertility::SetWorldReady(false);
@@ -35,8 +39,8 @@ namespace
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
-    SKSE::Init(a_skse);   // logs to My Games\Skyrim Special Edition\SKSE\SNOStimDeD.log
-    logger::info("SNOStimDeD {} loading", PLUGIN_VERSION);
+    SKSE::Init(a_skse);   // logs to My Games\Skyrim Special Edition\SKSE\SNSextras.log
+    logger::info("SNSextras {} loading", PLUGIN_VERSION);
     if (auto* messaging = SKSE::GetMessagingInterface()) {
         messaging->RegisterListener(OnMessage);
     }

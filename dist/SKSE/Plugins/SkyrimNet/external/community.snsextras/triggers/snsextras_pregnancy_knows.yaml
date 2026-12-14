@@ -1,0 +1,24 @@
+name: "snsextras_pregnancy_knows"
+description: "SNSextras: a private thought when a woman becomes sure she is with child"
+# Upstream: SNX:SN-TRIGGERS (see compat/upstream.json)
+
+# The SNSextras DLL registers an snsextras_pregnancy event, perceived by the woman alone, when her pregnancy reaches
+# pregnancy.knowsAt (and she is nearby). This turns it into a thought only she has. Off with pregnancy.thoughts.
+
+eventCriteria:
+  eventType: "snsextras_pregnancy"
+  schemaConditions:
+    - fieldPath: "stage"
+      operator: "equals"
+      value: "knows"
+
+response:
+  type: "npc_thought"
+  content: "There is no doubt anymore: I am with child. Now I have to decide what that means, and whom to tell."
+  targetScope: "triggering_actor"
+
+audience: "originator"
+enabled: true
+probability: 1
+cooldownSeconds: 0
+priority: 5

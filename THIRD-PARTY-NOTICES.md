@@ -4,9 +4,9 @@
 
 The files below are modified copies of files from Delectatio et Dominium's cum module (regalrascal.cum):
 
-- `dist/SKSE/Plugins/SkyrimNet/external/community.sn-ostim-ded/triggers/sdb_cum_ambient_narr.yaml`
-- `dist/SKSE/Plugins/SkyrimNet/external/community.sn-ostim-ded/prompts/submodules/user_final_instructions/0520_ded_cum_disposition.prompt`
-- `dist/SKSE/Plugins/SkyrimNet/external/community.sn-ostim-ded/prompts/submodules/character_bio/0175_ded_cum.prompt`
+- `dist/SKSE/Plugins/SkyrimNet/external/community.snsextras/triggers/sdb_cum_ambient_narr.yaml`
+- `dist/SKSE/Plugins/SkyrimNet/external/community.snsextras/prompts/submodules/user_final_instructions/0520_ded_cum_disposition.prompt`
+- `dist/SKSE/Plugins/SkyrimNet/external/community.snsextras/prompts/submodules/character_bio/0175_ded_cum.prompt`
 
 ```
 MIT License
@@ -43,12 +43,14 @@ Built from MinLL/CommonLibVR (MIT) through the pinned overlay port in `ports/com
 
 ## SeverActions and M.A.R.A.S
 
-`community.sn-natural-pregnancy` replaces `0250_severactions_fertility.prompt` (SeverActions) and
+`community.snsextras` also replaces `0250_severactions_fertility.prompt` (SeverActions) and
 `maras_relations/0010_pregnancy.prompt`, `character_bio/0602_maras_relations.prompt` and
 `triggers/ttm_pregnancy_announced.yaml` (M.A.R.A.S) with files written from scratch. They use these mods' data
 (decorator names and fields, event fields) and contain none of their text; the 0602 replacement keeps M.A.R.A.S's
 render-mode conditions so it renders in the same prompts.
-For interoperability, `src/Fertility.cpp` lists the field names of M.A.R.A.S's `ttm_event` event type.
+For interoperability, `src/Fertility.cpp` lists the field names of M.A.R.A.S's `ttm_event` event type, and its own
+short description string, so the event type can be given back to M.A.R.A.S unchanged when the announcement is no
+longer held back.
 
 ## OmniSight OStim scene prompt
 

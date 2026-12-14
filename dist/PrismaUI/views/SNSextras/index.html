@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SNSextras</title>
+<!-- The SNSextras page. Drawn by Magelight UI, or by PrismaUI when Magelight is not installed. The plugin sends
+     everything it shows through window.snsxState(json); changes go back through window.snsx("save\x1f{...}").
+     Open with ?demo in a browser to see it with sample data. -->
+<style>
+  :root {
+    --s: 1;
+    --bg: rgba(14, 16, 20, 0.94);
+    --panel: #171a20;
+    --panel-2: #1e222a;
+    --line: #2b313b;
+    --text: #e7e2d6;
+    --muted: #9aa0aa;
+    --faint: #6b717b;
+    --accent: #d9a54a;
+    --accent-2: #7fb3a3;
+    --ok: #7fb38a;
+    --warn: #d9a54a;
+    --bad: #c9746b;
+    --radius: calc(8px * var(--s));
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  body {
+    font: calc(15px * var(--s)) / 1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    user-select: none;
+  }
+  body.closed #shade { display: none; }
+
+  #shade {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #win {
+    width: min(calc(1060px * var(--s)), 94vw);
+    height: min(calc(720px * var(--s)), 92vh);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: calc(12px * var(--s));
+    box-shadow: 0 calc(20px * var(--s)) calc(60px * var(--s)) rgba(0, 0, 0, 0.6);
+    display: grid;
+    grid-template-columns: calc(210px * var(--s)) 1fr;
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+  }
+
+  header {
+    grid-column: 1 / 3;
+    display: flex; align-items: center; gap: calc(12px * var(--s));
+    padding: calc(14px * var(--s)) calc(18px * var(--s));
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: calc(19px * var(--s)); font-weight: 600; letter-spacing: 0.02em; }
+  header .ver { color: var(--muted); font-size: calc(13px * var(--s)); }
+  header .spacer { flex: 1; }
+  #saved { color: var(--ok); font-size: calc(13px * var(--s)); opacity: 0; transition: opacity 0.3s; }
+  #saved.on { opacity: 1; }
+  #close {
+    width: calc(32px * var(--s)); height: calc(32px * var(--s));
+    border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted);
+    font-size: calc(18px * var(--s)); line-height: 1; cursor: pointer;
+  }
+  #close:hover { color: var(--text); border-color: var(--muted); }
+
+  nav { border-right: 1px solid var(--line); padding: calc(10px * var(--s)) 0; overflow-y: auto; }
+  nav button {
+    display: flex; width: 100%; align-items: center; gap: calc(10px * var(--s));
+    padding: calc(10px * var(--s)) calc(18px * var(--s));
+    background: none; border: 0; border-left: 3px solid transparent;
+    color: var(--muted); font: inherit; text-align: left; cursor: pointer;
+  }
+  nav button:hover { color: var(--text); background: rgba(255, 255, 255, 0.03); }
+  nav button.on { color: var(--text); border-left-color: var(--accent); background: rgba(217, 165, 74, 0.08); }
+  nav .dot { width: calc(8px * var(--s)); height: calc(8px * var(--s)); border-radius: 50%; background: var(--faint); flex: none; }
+  nav .dot.ok { background: var(--ok); }
+  nav .dot.off { background: var(--faint); }
+  nav .dot.missing { background: transparent; border: 1px solid var(--faint); }
+
+  main { overflow-y: auto; padding: calc(18px * var(--s)) calc(24px * var(--s)) calc(28px * var(--s)); }
+  section { display: none; }
+  section.on { display: block; }
+  h2 { margin: 0 0 calc(4px * var(--s)); font-size: calc(18px * var(--s)); font-weight: 600; }
+  h3 { margin: calc(22px * var(--s)) 0 calc(8px * var(--s)); font-size: calc(13px * var(--s)); font-weight: 600;
+       color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  p.lead { margin: 0 0 calc(14px * var(--s)); color: var(--muted); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .warn { background: rgba(217, 165, 74, 0.1); border: 1px solid rgba(217, 165, 74, 0.45); color: #ecd3a2;
+          border-radius: var(--radius); padding: calc(10px * var(--s)) calc(14px * var(--s)); margin-bottom: calc(10px * var(--s)); }
+
+  /* module header with its switch */
+  .module { display: flex; align-items: center; gap: calc(14px * var(--s)); padding: calc(14px * var(--s)) calc(16px * var(--s)); }
+  .module .what { flex: 1; }
+  .module .what b { display: block; font-weight: 600; }
+  .module .what span { color: var(--muted); font-size: calc(13px * var(--s)); }
+  .status { font-size: calc(12px * var(--s)); padding: calc(2px * var(--s)) calc(8px * var(--s)); border-radius: 999px;
+            border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .status.ok { color: var(--ok); border-color: rgba(127, 179, 138, 0.5); }
+  .status.missing { color: var(--faint); }
+
+  /* rows */
+  .rows { margin-top: calc(10px * var(--s)); }
+  .row { display: flex; align-items: flex-start; gap: calc(16px * var(--s)); padding: calc(12px * var(--s)) calc(16px * var(--s));
+         border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .text { flex: 1; min-width: 0; }
+  .row .text b { display: block; font-weight: 500; }
+  .row .text span { display: block; color: var(--muted); font-size: calc(13px * var(--s)); margin-top: calc(2px * var(--s)); }
+  .row .needs { color: var(--warn) !important; }
+  .off-area { opacity: 0.4; pointer-events: none; }
+
+  /* switch */
+  .sw { position: relative; width: calc(44px * var(--s)); height: calc(24px * var(--s)); flex: none; margin-top: calc(2px * var(--s)); }
+  .sw input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .sw i { position: absolute; inset: 0; border-radius: 999px; background: #3a404b; transition: background 0.15s; pointer-events: none; }
+  .sw i::after { content: ""; position: absolute; top: calc(3px * var(--s)); left: calc(3px * var(--s));
+                 width: calc(18px * var(--s)); height: calc(18px * var(--s)); border-radius: 50%; background: #c9c4b8;
+                 transition: transform 0.15s; }
+  .sw input:checked + i { background: var(--accent); }
+  .sw input:checked + i::after { transform: translateX(calc(20px * var(--s))); background: #fff8ea; }
+  .sw input:disabled { cursor: default; }
+  .sw input:disabled + i { opacity: 0.4; }
+
+  /* choice cards */
+  .choices { display: grid; gap: calc(8px * var(--s)); padding: calc(4px * var(--s)) calc(16px * var(--s)) calc(14px * var(--s)); }
+  .choice { display: flex; gap: calc(10px * var(--s)); padding: calc(10px * var(--s)) calc(12px * var(--s));
+            border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; background: var(--panel-2); }
+  .choice:hover { border-color: #444b57; }
+  .choice.on { border-color: var(--accent); background: rgba(217, 165, 74, 0.08); }
+  .choice .r { width: calc(16px * var(--s)); height: calc(16px * var(--s)); border-radius: 50%; border: 2px solid var(--faint);
+               flex: none; margin-top: calc(3px * var(--s)); }
+  .choice.on .r { border-color: var(--accent); box-shadow: inset 0 0 0 calc(3px * var(--s)) var(--panel-2); background: var(--accent); }
+  .choice b { display: block; font-weight: 500; }
+  .choice span { display: block; color: var(--muted); font-size: calc(13px * var(--s)); }
+  .choice-title { padding: calc(12px * var(--s)) calc(16px * var(--s)) calc(4px * var(--s)); }
+  .choice-title b { display: block; font-weight: 500; }
+  .choice-title span { display: block; color: var(--muted); font-size: calc(13px * var(--s)); }
+
+  /* pregnancy timeline */
+  .timeline { padding: calc(16px * var(--s)) calc(16px * var(--s)) calc(8px * var(--s)); }
+  .bar { position: relative; height: calc(10px * var(--s)); border-radius: 999px;
+         background: linear-gradient(90deg, #2c3a36, #3b4a3a 34%, #4a4630 67%, #4e3a2e); margin: calc(80px * var(--s)) calc(8px * var(--s)) calc(56px * var(--s)); }
+  .mark { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+  .mark .pin { width: calc(14px * var(--s)); height: calc(14px * var(--s)); border-radius: 50%; border: 2px solid var(--panel); }
+  .mark .lab { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: calc(12px * var(--s)); }
+  .mark .stem { position: absolute; left: 50%; width: 1px; background: currentColor; opacity: 0.5; }
+  .mark.stage .lab { bottom: calc(14px * var(--s)); }
+  .mark.fixed .pin { width: calc(8px * var(--s)); height: calc(8px * var(--s)); background: var(--faint); border: 0; }
+  .mark.fixed .lab { color: var(--faint); top: calc(12px * var(--s)); }
+  .tick { position: absolute; top: calc(30px * var(--s)); transform: translateX(-50%); color: var(--faint);
+          font-size: calc(12px * var(--s)); white-space: nowrap; }
+  .tick.first { transform: none; }
+  .tick.last { transform: translateX(-100%); }
+  .slider { display: grid; grid-template-columns: 1fr calc(240px * var(--s)) calc(150px * var(--s)); align-items: center;
+            gap: calc(14px * var(--s)); padding: calc(12px * var(--s)) calc(16px * var(--s)); border-bottom: 1px solid var(--line); }
+  .slider:last-child { border-bottom: 0; }
+  .slider .text b { display: flex; align-items: center; gap: calc(8px * var(--s)); font-weight: 500; }
+  .slider .text span { display: block; color: var(--muted); font-size: calc(13px * var(--s)); }
+  .slider .val { text-align: right; font-variant-numeric: tabular-nums; font-size: calc(17px * var(--s)); }
+  .slider .val small { display: block; color: var(--muted); font-size: calc(12px * var(--s)); }
+  .swatch { width: calc(10px * var(--s)); height: calc(10px * var(--s)); border-radius: 50%; display: inline-block; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: calc(4px * var(--s)); border-radius: 999px;
+                      background: #3a404b; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: calc(16px * var(--s)); height: calc(16px * var(--s));
+                      border-radius: 50%; background: var(--accent); cursor: pointer; border: 0; }
+
+  /* mods table */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: calc(9px * var(--s)) calc(14px * var(--s)); border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: calc(12px * var(--s)); text-transform: uppercase; letter-spacing: 0.06em; }
+  tr:last-child td { border-bottom: 0; }
+  td.v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td .notes { color: var(--muted); font-size: calc(13px * var(--s)); }
+  td .notes div + div { margin-top: calc(2px * var(--s)); }
+  .yes { color: var(--ok); }
+  .no { color: var(--faint); }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: calc(4px * var(--s)); padding: 0 calc(6px * var(--s));
+        font: inherit; font-size: calc(13px * var(--s)); background: var(--panel-2); }
+  .hint { color: var(--muted); font-size: calc(13px * var(--s)); padding: calc(10px * var(--s)) calc(16px * var(--s)); }
+</style>
+</head>
+<body class="closed">
+<div id="shade">
+  <div id="win" role="dialog" aria-label="SNSextras">
+    <header>
+      <h1>SNSextras</h1><span class="ver" id="ver"></span>
+      <span class="spacer"></span>
+      <span id="saved">Saved</span>
+      <button id="close" title="Close (Esc)">×</button>
+    </header>
+    <nav id="nav"></nav>
+    <main id="main">
+
+      <section id="tab-overview">
+        <h2>Overview</h2>
+        <p class="lead">What SNSextras found and what each module is doing. A module whose mod is missing stays off.</p>
+        <div id="warnings"></div>
+        <h3>Modules</h3>
+        <div class="card" id="moduleList"></div>
+        <h3>Detected mods</h3>
+        <div class="card"><table><thead><tr><th>Mod</th><th>Version</th><th>Status</th></tr></thead><tbody id="mods"></tbody></table></div>
+      </section>
+
+      <section id="tab-omnisight">
+        <h2>OmniSight scenes</h2>
+        <p class="lead">What OmniSight's scene captures say about OStim scenes nearby.</p>
+        <div class="card" data-module="omnisight"></div>
+        <div class="card rows" data-area="omnisight">
+          <div class="row"><div class="text"><b>Describe OStim scenes in scene captures</b>
+            <span>While OStimNet reports an OStim scene the player is in, can see, or is near (about 20 m), scene captures describe the scene and its participants instead of the place alone.</span></div>
+            <label class="sw"><input type="checkbox" data-key="omnisight.ostimScenes"><i></i></label></div>
+          <div class="row" data-needs="dedMarks"><div class="text"><b>Add DeD cum marks to those descriptions</b>
+            <span>Lists where each participant has cum on them, from DeD's cum module.</span>
+            <span class="needs" data-needs-text="dedMarks">Needs DeD's cum module, which is not installed.</span></div>
+            <label class="sw"><input type="checkbox" data-key="omnisight.dedMarks"><i></i></label></div>
+        </div>
+      </section>
+
+      <section id="tab-dedCum">
+        <h2>DeD cum comments</h2>
+        <p class="lead">Who learns about a cum mark from Delectatio et Dominium, and when they may comment on it. With the module off, DeD behaves as it does on its own.</p>
+        <div class="card" data-module="dedCum"></div>
+        <div class="card rows" data-area="dedCum">
+          <div class="row"><div class="text"><b>Only NPCs who can see the marked person</b>
+            <span>DeD tells every NPC in the cell. With this on, an NPC only learns about it, and only comments on it, while they have line of sight to that person.</span></div>
+            <label class="sw"><input type="checkbox" data-key="dedCum.requireSight"><i></i></label></div>
+          <div class="row"><div class="text"><b>Not while the commenting NPC is in a scene</b>
+            <span>An NPC in an OStim scene of their own does not comment on someone else.</span></div>
+            <label class="sw"><input type="checkbox" data-key="dedCum.blockCommenterInScene"><i></i></label></div>
+          <div class="row"><div class="text"><b>Not while the marked person is in a scene</b>
+            <span>Nobody comments on someone mid-scene.</span></div>
+            <label class="sw"><input type="checkbox" data-key="dedCum.blockMarkedInScene"><i></i></label></div>
+          <div class="choice-title"><b>DeD's ambient cue in prompts</b>
+            <span>DeD posts "nearby characters notice that ... is covered in cum" every minute while anyone is marked. Applies at once.</span></div>
+          <div class="choices" data-choice="dedCum.ambientCue">
+            <div class="choice" data-value="latest"><i class="r"></i><div><b>Latest only</b><span>Only the newest cue appears, in the scene context, for under a minute. Never stored, so it cannot pile up.</span></div></div>
+            <div class="choice" data-value="hidden"><i class="r"></i><div><b>Hidden</b><span>Never shown. The sight-gated facts in each character's bio carry it instead.</span></div></div>
+            <div class="choice" data-value="ded"><i class="r"></i><div><b>As DeD</b><span>Every cue is stored in the event history, as DeD does on its own.</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-pregnancy">
+        <h2>Natural pregnancy</h2>
+        <p class="lead">With Fertility Mode Reloaded, a woman notices her pregnancy in stages, and others only once it shows. With the module off, she knows at once and the father is named, as SeverActions and M.A.R.A.S have it.</p>
+        <div class="card" data-module="pregnancy"></div>
+        <div data-area="pregnancy">
+          <h3>When things happen</h3>
+          <div class="card">
+            <div class="timeline">
+              <div class="hint" id="pregBasis" style="padding:0"></div>
+              <div class="bar" id="bar"></div>
+            </div>
+          </div>
+          <div class="card rows" id="sliders"></div>
+
+          <h3>Who the father is</h3>
+          <div class="card">
+            <div class="choice-title"><b>What she knows about the father</b>
+              <span>Fertility Mode records one father per pregnancy. This decides how much of that she knows.</span></div>
+            <div class="choices" data-choice="pregnancy.paternity">
+              <div class="choice" data-value="suspected"><i class="r"></i><div><b>She counts back</b><span>She thinks of the man she lay with around then, but cannot be certain if there were others.</span></div></div>
+              <div class="choice" data-value="unnamed"><i class="r"></i><div><b>She can only guess</b><span>No name is given; she can only work it out from whom she lay with, and when.</span></div></div>
+              <div class="choice" data-value="named"><i class="r"></i><div><b>She knows</b><span>The father is named outright, as SeverActions and M.A.R.A.S do.</span></div></div>
+            </div>
+          </div>
+
+          <h3>Who else learns of it</h3>
+          <div class="card">
+            <div class="choice-title"><b>Her partner and the father learn of it</b>
+              <span>Her partner (from M.A.R.A.S, in her prompts) and the man who believes or knows the child is his ("Expecting a child", in his own prompts). Everyone else only notices once it shows. If M.A.R.A.S keeps the pregnancy secret from her partner, he only learns once it shows either way.</span></div>
+            <div class="choices" data-choice="pregnancy.partnerLearns">
+              <div class="choice" data-value="shows"><i class="r"></i><div><b>When it shows</b><span>She keeps it to herself; they notice once her belly shows (the "It shows" point above).</span></div></div>
+              <div class="choice" data-value="knows"><i class="r"></i><div><b>When she knows</b><span>She tells them as soon as she is sure (the "She knows" point above).</span></div></div>
+            </div>
+          </div>
+
+          <h3>More</h3>
+          <div class="card rows">
+            <div class="row"><div class="text"><b>Private thoughts at "She wonders" and "She knows"</b>
+              <span>When a woman near the player reaches either point, she has a short private thought about it. Nobody else perceives it.</span></div>
+              <label class="sw"><input type="checkbox" data-key="pregnancy.thoughts"><i></i></label></div>
+            <div class="row"><div class="text"><b>Cycle and recovery notes</b>
+              <span>Her own bio mentions where she is in her cycle, and her recovery after a birth.</span></div>
+              <label class="sw"><input type="checkbox" data-key="pregnancy.cycleNotes"><i></i></label></div>
+            <div class="row" data-needs="maras"><div class="text"><b>Hold back M.A.R.A.S's conception announcement</b>
+              <span>M.A.R.A.S announces a pregnancy, with the father, at the moment of conception. With this on, that announcement is not shown to anyone. Applies at once.</span>
+              <span class="needs" data-needs-text="maras">Needs M.A.R.A.S, which is not installed.</span></div>
+              <label class="sw"><input type="checkbox" data-key="pregnancy.holdMarasAnnouncement"><i></i></label></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-general">
+        <h2>General</h2>
+        <p class="lead">This page and the load notice.</p>
+        <div class="card rows">
+          <div class="row"><div class="text"><b>Load notice</b>
+            <span>Once per session, when a save loads, a notification says what SNSextras found.</span></div>
+            <label class="sw"><input type="checkbox" data-key="general.loadNotice"><i></i></label></div>
+          <div class="row"><div class="text"><b>Pause the game while this page is open</b>
+            <span>Takes effect the next time the page opens.</span></div>
+            <label class="sw"><input type="checkbox" data-key="general.pauseGame"><i></i></label></div>
+        </div>
+        <h3>Opening this page</h3>
+        <div class="card"><div class="hint" id="openHint"></div></div>
+        <h3>Where settings are kept</h3>
+        <div class="card"><div class="hint">Data/SKSE/Plugins/SNSextras.json (in MO2's Overwrite folder). Every change is saved at once.</div></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null, ready = false, readyTries = 0, tab = 'overview', savedTimer = 0;
+
+  // ---- bridge -------------------------------------------------------------------------------------------------
+  function send(cmd, data) {
+    if (typeof window.snsx !== 'function') return false;
+    window.snsx(cmd + '\u001f' + (data === undefined || data === null ? '' : String(data)));
+    return true;
+  }
+  function sendReady() {
+    if (ready) return;
+    if (send('ready', '')) { ready = true; return; }
+    if (++readyTries < 100) setTimeout(sendReady, 100);   // PrismaUI may add the listener after this script runs
+  }
+  function report(msg) { send('log', String(msg).slice(0, 600)); }
+  window.addEventListener('error', function (e) {
+    report('error: ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')');
+  });
+  function guarded(name, fn) {
+    return function (arg) { try { return fn(arg); } catch (e) { report(name + ' failed: ' + ((e && e.message) || e)); } };
+  }
+
+  // ---- helpers ------------------------------------------------------------------------------------------------
+  function get(obj, path) {
+    return path.split('.').reduce(function (o, k) { return o == null ? undefined : o[k]; }, obj);
+  }
+  function change(path, value) {
+    var parts = path.split('.'), out = {}, o = out;
+    for (var i = 0; i < parts.length - 1; i++) { o[parts[i]] = {}; o = o[parts[i]]; }
+    o[parts[parts.length - 1]] = value;
+    // local copy first, so the page answers at once; the plugin's state follows
+    var s = state.settings;
+    for (var j = 0; j < parts.length - 1; j++) s = s[parts[j]];
+    s[parts[parts.length - 1]] = value;
+    return out;
+  }
+  function save(path, value) {
+    if (!state) return;
+    send('save', JSON.stringify(change(path, value)));
+    var el = $('saved'); el.classList.add('on');
+    clearTimeout(savedTimer); savedTimer = setTimeout(function () { el.classList.remove('on'); }, 1200);
+    render();
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+  }
+  function moduleOn(id) { return !!(state.modules[id].available && state.settings.modules[id]); }
+
+  // DirectInput scancodes for the hotkey line.
+  var KEYS = { 1: 'Esc', 2: '1', 3: '2', 4: '3', 5: '4', 6: '5', 7: '6', 8: '7', 9: '8', 10: '9', 11: '0', 12: '-', 13: '=',
+    14: 'Backspace', 15: 'Tab', 16: 'Q', 17: 'W', 18: 'E', 19: 'R', 20: 'T', 21: 'Y', 22: 'U', 23: 'I', 24: 'O', 25: 'P', 26: '[',
+    27: ']', 28: 'Enter', 29: 'Left Ctrl', 30: 'A', 31: 'S', 32: 'D', 33: 'F', 34: 'G', 35: 'H', 36: 'J', 37: 'K', 38: 'L', 39: ';',
+    40: "'", 41: '`', 42: 'Left Shift', 43: '\\', 44: 'Z', 45: 'X', 46: 'C', 47: 'V', 48: 'B', 49: 'N', 50: 'M', 51: ',', 52: '.',
+    53: '/', 54: 'Right Shift', 55: 'Num *', 56: 'Left Alt', 57: 'Space', 58: 'Caps Lock', 59: 'F1', 60: 'F2', 61: 'F3', 62: 'F4',
+    63: 'F5', 64: 'F6', 65: 'F7', 66: 'F8', 67: 'F9', 68: 'F10', 69: 'Num Lock', 70: 'Scroll Lock', 71: 'Num 7', 72: 'Num 8',
+    73: 'Num 9', 74: 'Num -', 75: 'Num 4', 76: 'Num 5', 77: 'Num 6', 78: 'Num +', 79: 'Num 1', 80: 'Num 2', 81: 'Num 3', 82: 'Num 0',
+    83: 'Num .', 87: 'F11', 88: 'F12', 156: 'Num Enter', 157: 'Right Ctrl', 181: 'Num /', 184: 'Right Alt', 199: 'Home', 200: 'Up',
+    201: 'Page Up', 203: 'Left', 205: 'Right', 207: 'End', 208: 'Down', 209: 'Page Down', 210: 'Insert', 211: 'Delete' };
+
+  // ---- pregnancy thresholds -----------------------------------------------------------------------------------
+  var STAGES = [
+    { key: 'signsAt', name: 'First signs', color: '#8fb7c9',
+      text: 'Something she cannot explain yet: tiredness, queasiness, a late period that could be anything.' },
+    { key: 'suspectAt', name: 'She wonders', color: '#a8c08a',
+      text: 'The signs add up and she starts to wonder whether she is with child.' },
+    { key: 'knowsAt', name: 'She knows', color: '#d9a54a',
+      text: 'She is sure. From here she knows she is pregnant, and what she knows of the father.' },
+    { key: 'showsAt', name: 'It shows', color: '#d98a6a',
+      text: 'Her belly shows: others can see it, and she feels the child move from halfway on.' }
+  ];
+  var FIXED = [ { pct: 50, name: 'moves', minKey: 'showsAt' }, { pct: 75, name: 'heavy' }, { pct: 92, name: 'due' } ];
+
+  function duration(pct) {
+    var days = state.fmr && state.fmr.days;
+    if (!days) return '';
+    var d = days * pct / 100;
+    if (d === 0) return 'at conception';
+    if (d < 1) { var h = Math.round(d * 24); return 'about ' + h + (h === 1 ? ' hour' : ' hours'); }
+    var r = Math.round(d * 10) / 10;
+    return 'about ' + r + (r === 1 ? ' day' : ' days');
+  }
+
+  function buildSliders() {
+    var host = $('sliders'); host.innerHTML = '';
+    STAGES.forEach(function (st) {
+      var row = document.createElement('div');
+      row.className = 'slider';
+      row.innerHTML = '<div class="text"><b><i class="swatch" style="background:' + st.color + '"></i>' + st.name + '</b><span>' +
+        st.text + '</span></div><input type="range" min="0" max="100" step="1" data-slider="' + st.key + '">' +
+        '<div class="val"><span data-pct="' + st.key + '"></span><small data-days="' + st.key + '"></small></div>';
+      host.appendChild(row);
+    });
+    host.querySelectorAll('input[type=range]').forEach(function (inp) {
+      var key = inp.getAttribute('data-slider');
+      inp.addEventListener('input', function () { previewSlider(key, +inp.value); });
+      inp.addEventListener('change', function () { save('pregnancy.' + key, +inp.value); });
+    });
+  }
+
+  // Keeps the order (signs <= wonders <= knows) while dragging, as the plugin does when it saves.
+  function previewSlider(key, v) {
+    var p = state.settings.pregnancy, order = ['signsAt', 'suspectAt', 'knowsAt'];
+    p[key] = v;
+    var i = order.indexOf(key);
+    if (i >= 0) {
+      for (var a = i + 1; a < order.length; a++) if (p[order[a]] < v) p[order[a]] = v;
+      for (var b = i - 1; b >= 0; b--) if (p[order[b]] > v) p[order[b]] = v;
+    }
+    renderPregnancy();
+  }
+
+  function renderPregnancy() {
+    var p = state.settings.pregnancy;
+    STAGES.forEach(function (st) {
+      var inp = document.querySelector('[data-slider="' + st.key + '"]');
+      if (inp && document.activeElement !== inp) inp.value = p[st.key];
+      document.querySelector('[data-pct="' + st.key + '"]').textContent = p[st.key] + '%';
+      document.querySelector('[data-days="' + st.key + '"]').textContent = duration(p[st.key]);
+    });
+    var days = state.fmr && state.fmr.days, basis;
+    if (days) {
+      basis = 'Each point is a percentage of Fertility Mode\'s pregnancy length, counted from conception. Yours is set to ' + days +
+        ' days, so 10% is ' + duration(10).replace('about ', '') + '.';
+      if (state.fmr.variance) basis += ' Fertility Mode varies each pregnancy by up to ' + state.fmr.variance + '%, so the times shift with it.';
+    } else {
+      basis = 'Each point is a percentage of Fertility Mode\'s pregnancy length, counted from conception, so it follows that setting in Fertility Mode\'s MCM.';
+    }
+    $('pregBasis').textContent = basis;
+    var bar = $('bar'), html = '';
+    FIXED.forEach(function (f) {
+      var pct = f.minKey ? Math.max(f.pct, p[f.minKey]) : f.pct;
+      html += '<div class="mark fixed down" style="left:' + pct + '%"><div class="pin"></div><div class="lab">' + f.name + '</div></div>';
+    });
+    STAGES.forEach(function (st) {
+      html += '<div class="mark stage" data-stage="' + st.key + '" style="left:' + p[st.key] + '%;color:' + st.color + '">' +
+        '<div class="stem"></div><div class="pin" style="background:' + st.color + '"></div><div class="lab">' + st.name + '</div></div>';
+    });
+    [[0, 'conception', 'first'], [100 / 3, '⅓', ''], [200 / 3, '⅔', ''], [100, 'birth', 'last']].forEach(function (t) {
+      html += '<div class="tick ' + t[2] + '" style="left:' + t[0] + '%">' + t[1] + '</div>';
+    });
+    bar.innerHTML = html;
+    stackLabels(bar);
+  }
+
+  // Stage labels sit above the bar; one that would overlap a label already placed moves up a row (with a stem).
+  function stackLabels(bar) {
+    if (!bar.clientWidth) return;   // hidden: laid out again when shown
+    var width = bar.clientWidth, s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1;
+    var gap = 3 * s, rowH = 18 * s, rows = [];
+    var marks = Array.prototype.slice.call(bar.querySelectorAll('.mark.stage'));
+    marks.sort(function (a, b) { return parseFloat(a.style.left) - parseFloat(b.style.left); });
+    marks.forEach(function (m) {
+      var lab = m.querySelector('.lab'), w = lab.offsetWidth, x = parseFloat(m.style.left) / 100 * width;
+      var lo = x - w / 2 - gap, hi = x + w / 2 + gap, row = 0;
+      while (rows[row] && rows[row].some(function (r) { return lo < r[1] && hi > r[0]; })) row++;
+      (rows[row] = rows[row] || []).push([lo, hi]);
+      lab.style.bottom = (14 * s + row * rowH) + 'px';
+      var stem = m.querySelector('.stem');
+      stem.style.bottom = (8 * s) + 'px';
+      stem.style.height = row ? (row * rowH + 6 * s) + 'px' : '0';
+    });
+  }
+
+  // ---- render -------------------------------------------------------------------------------------------------
+  var TABS = [
+    { id: 'overview', name: 'Overview' },
+    { id: 'omnisight', name: 'OmniSight scenes', module: 'omnisight' },
+    { id: 'dedCum', name: 'DeD cum comments', module: 'dedCum' },
+    { id: 'pregnancy', name: 'Natural pregnancy', module: 'pregnancy' },
+    { id: 'general', name: 'General' }
+  ];
+  var MODULE_TEXT = {
+    omnisight: { name: 'OmniSight scenes', what: 'OStim scenes described in OmniSight scene captures.' },
+    dedCum: { name: 'DeD cum comments', what: 'Cum marks reach only NPCs who can see them, outside scenes.' },
+    pregnancy: { name: 'Natural pregnancy', what: 'Pregnancy noticed in stages; others learn once it shows.' }
+  };
+
+  function moduleStatus(id) {
+    var m = state.modules[id];
+    if (!m.available) return { cls: 'missing', text: 'needs ' + m.needs };
+    return state.settings.modules[id] ? { cls: 'ok', text: 'on' } : { cls: '', text: 'off' };
+  }
+
+  function moduleHeader(id, compact) {
+    var m = state.modules[id], st = moduleStatus(id), t = MODULE_TEXT[id];
+    return '<div class="module"><div class="what"><b>' + (compact ? t.name : 'Module') + '</b><span>' +
+      (m.available ? t.what : 'Not available: needs ' + esc(m.needs) + ', which is not installed.') + '</span></div>' +
+      '<span class="status ' + st.cls + '">' + esc(st.text) + '</span>' +
+      '<label class="sw"><input type="checkbox" data-key="modules.' + id + '"' + (m.available ? '' : ' disabled') + '><i></i></label></div>';
+  }
+
+  function renderNav() {
+    var nav = $('nav'); nav.innerHTML = '';
+    TABS.forEach(function (t) {
+      var b = document.createElement('button');
+      b.className = t.id === tab ? 'on' : '';
+      var dot = '';
+      if (t.module) {
+        var st = moduleStatus(t.module);
+        dot = '<i class="dot ' + (st.cls === 'ok' ? 'ok' : st.cls === 'missing' ? 'missing' : 'off') + '"></i>';
+      } else {
+        dot = '<i class="dot" style="visibility:hidden"></i>';
+      }
+      b.innerHTML = dot + esc(t.name);
+      b.addEventListener('click', function () { tab = t.id; render(); $('main').scrollTop = 0; });
+      nav.appendChild(b);
+    });
+    document.querySelectorAll('main section').forEach(function (s) { s.classList.toggle('on', s.id === 'tab-' + tab); });
+  }
+
+  function renderOverview() {
+    $('warnings').innerHTML = (state.warnings || []).map(function (w) { return '<div class="warn">' + esc(w) + '</div>'; }).join('');
+    $('moduleList').innerHTML = ['omnisight', 'dedCum', 'pregnancy'].map(function (id) { return moduleHeader(id, true); })
+      .join('<div style="border-top:1px solid var(--line)"></div>');
+    $('mods').innerHTML = (state.mods || []).map(function (m) {
+      return '<tr><td>' + esc(m.name) + (m.required ? ' <span class="no">(required)</span>' : '') + '</td>' +
+        '<td class="v">' + (m.version ? esc(m.version) : '<span class="no">—</span>') + '</td>' +
+        '<td><span class="' + (m.found ? 'yes' : 'no') + '">' + (m.found ? 'found' : 'not found') + '</span>' +
+        '<div class="notes">' + (m.notes || []).map(function (n) { return '<div>' + esc(n) + '</div>'; }).join('') + '</div></td></tr>';
+    }).join('');
+  }
+
+  function bindInputs() {
+    document.querySelectorAll('input[type=checkbox][data-key]').forEach(function (inp) {
+      var key = inp.getAttribute('data-key');
+      // A module whose mod is missing shows as off; its own setting is kept for when the mod is installed.
+      inp.checked = key.indexOf('modules.') === 0 ? moduleOn(key.slice(8)) : !!get(state.settings, key);
+      if (!inp._bound) {
+        inp._bound = true;
+        inp.addEventListener('change', function () { save(inp.getAttribute('data-key'), inp.checked); });
+      }
+    });
+    document.querySelectorAll('[data-choice]').forEach(function (group) {
+      var key = group.getAttribute('data-choice'), value = get(state.settings, key);
+      group.querySelectorAll('.choice').forEach(function (c) {
+        c.classList.toggle('on', c.getAttribute('data-value') === value);
+        if (!c._bound) {
+          c._bound = true;
+          c.addEventListener('click', function () { save(key, c.getAttribute('data-value')); });
+        }
+      });
+    });
+  }
+
+  function renderModules() {
+    document.querySelectorAll('[data-module]').forEach(function (el) { el.innerHTML = moduleHeader(el.getAttribute('data-module'), false); });
+    document.querySelectorAll('[data-area]').forEach(function (el) { el.classList.toggle('off-area', !moduleOn(el.getAttribute('data-area'))); });
+    var parts = state.parts || {};
+    document.querySelectorAll('[data-needs]').forEach(function (row) {
+      var ok = !!parts[row.getAttribute('data-needs')];
+      row.classList.toggle('off-area', !ok);
+      row.querySelectorAll('input').forEach(function (i) { i.disabled = !ok; });
+    });
+    document.querySelectorAll('[data-needs-text]').forEach(function (el) { el.style.display = parts[el.getAttribute('data-needs-text')] ? 'none' : 'block'; });
+  }
+
+  function renderGeneral() {
+    var key = state.hotkey > 0 ? (KEYS[state.hotkey] || ('key ' + state.hotkey)) : '';
+    $('openHint').innerHTML = (key ? 'Hotkey: <kbd>' + esc(key) + '</kbd>. Change it' : 'No hotkey is set. Set one') +
+      ' under SkyrimNet &gt; Settings &gt; Plugins &gt; SNSextras, where a switch also opens this page. Close it with <kbd>Esc</kbd>.';
+  }
+
+  function render() {
+    if (!state) return;
+    $('ver').textContent = state.version + (state.host ? ' · ' + state.host : '');
+    renderNav();
+    renderOverview();
+    renderModules();
+    bindInputs();
+    renderPregnancy();
+    renderGeneral();
+  }
+
+  // ---- calls from the plugin ----------------------------------------------------------------------------------
+  window.snsxPing = guarded('snsxPing', function () { ready = false; readyTries = 0; sendReady(); });
+  window.snsxState = guarded('snsxState', function (arg) {
+    var s = typeof arg === 'string' ? JSON.parse(arg) : arg;
+    if (!s || !s.settings) return;
+    state = s;
+    if (s.open) document.body.classList.remove('closed');
+    render();
+  });
+  window.snsxOpened = guarded('snsxOpened', function () { document.body.classList.remove('closed'); render(); });
+  window.snsxClosed = guarded('snsxClosed', function () { document.body.classList.add('closed'); });
+
+  // ---- page events --------------------------------------------------------------------------------------------
+  $('close').addEventListener('click', function () { if (!send('close', '')) document.body.classList.add('closed'); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); if (!send('close', '')) document.body.classList.add('closed'); }
+  });
+  $('shade').addEventListener('mousedown', function (e) { if (e.target === $('shade')) send('close', ''); });
+
+  function applyScale() { document.documentElement.style.setProperty('--s', String(Math.max(0.6, Math.min(2, window.innerHeight / 1080)))); }
+  window.addEventListener('resize', function () { applyScale(); if (state) renderPregnancy(); });
+  applyScale();
+  buildSliders();
+
+  // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
+  if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
+    var demo = {
+      version: '1.2.0', host: 'Magelight UI 1.11.0', open: true, hotkey: 65,
+      settings: {
+        modules: { omnisight: true, dedCum: true, pregnancy: true },
+        omnisight: { ostimScenes: true, dedMarks: true },
+        dedCum: { requireSight: true, blockCommenterInScene: true, blockMarkedInScene: true, ambientCue: 'latest' },
+        pregnancy: { signsAt: 6, suspectAt: 15, knowsAt: 30, showsAt: 45, paternity: 'suspected', partnerLearns: 'shows',
+                     thoughts: true, cycleNotes: true, holdMarasAnnouncement: true },
+        general: { loadNotice: true, pauseGame: true }
+      },
+      modules: { omnisight: { available: true, needs: 'OStimNet' },
+                 dedCum: { available: true, needs: "DeD's cum module (DeD_Cum.esp with DeDService.dll)" },
+                 pregnancy: { available: true, needs: 'Fertility Mode Reloaded' } },
+      parts: { dedMarks: true, maras: true, severActions: true },
+      fmr: { days: 10, variance: 0 },
+      warnings: [],
+      mods: [
+        { name: 'SkyrimNet', found: true, version: '1.4.2', required: true, notes: ['Plugin API v17'] },
+        { name: 'Page host', found: true, version: '', notes: ['This page is drawn by Magelight UI 1.11.0'] },
+        { name: 'OStim Standalone', found: true, version: '7.3.5', notes: ['Needed by OStimNet'] },
+        { name: 'OStimNet', found: true, version: '2.10.3', notes: ['Scene data comes from OStimNet'] },
+        { name: 'Delectatio et Dominium', found: true, version: '0.7.0', notes: ['Cum module (DeD_Cum.esp): installed', 'DeDService.dll: loaded', 'MCM: DeD on, cum detection on, Follow-up Prompt off'] },
+        { name: 'Fertility Mode Reloaded', found: true, version: '', notes: ['Pregnancy length: 10 days', 'Tracking data: read', 'Gives no version information'] },
+        { name: 'SeverActions', found: true, version: '4.9.3', notes: ["Its pregnancy bio text is replaced by SNSextras' version"] },
+        { name: 'M.A.R.A.S', found: true, version: '2.11.0', notes: ["Its pregnancy relations text and the note above it are replaced by SNSextras' versions", 'Conception announcement: held back'] }
+      ]
+    };
+    window.snsx = function (raw) {
+      var i = raw.indexOf('\u001f'), cmd = raw.slice(0, i), data = raw.slice(i + 1);
+      if (cmd === 'ready') setTimeout(function () { window.snsxState(JSON.stringify(demo)); }, 0);
+      if (cmd === 'close') document.body.classList.add('closed');
+      if (cmd === 'save') { /* the demo keeps the page's local copy */ }
+    };
+    var m = /[?&]tab=(\w+)/.exec(location.search); if (m) tab = m[1];
+    var off = /[?&]off=(\w+)/.exec(location.search); if (off) { demo.modules[off[1]].available = false; }
+  }
+  sendReady();
+})();
+</script>
+</body>
+</html>

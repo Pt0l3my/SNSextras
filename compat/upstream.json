@@ -35,6 +35,16 @@
       "name": "M.A.R.A.S",
       "version": "2.11.0",
       "where": "The M.A.R.A.S archive (TT_MARAS.esp, SKSE/Plugins/MARAS.dll, Scripts/Source)."
+    },
+    "magelight": {
+      "name": "Magelight UI",
+      "version": "1.11.0",
+      "where": "The Magelight UI release (api/MagelightUI_API.h in the source archive; SKSE/Plugins/Magelight.dll in the mod)."
+    },
+    "prismaui": {
+      "name": "PrismaUI",
+      "version": "vendored",
+      "where": "The PrismaUI plugin API header (PrismaUI_API.h). Baseline is the copy in include/prismaui."
     }
   },
   "touchpoints": [
@@ -554,6 +564,32 @@
         {
           "type": "exists",
           "glob": "**/SKSE/Plugins/MARAS.dll"
+        }
+      ]
+    },
+    {
+      "label": "MAGELIGHT-API",
+      "upstream": "magelight",
+      "kind": "vendored",
+      "summary": "include/magelight/MagelightUI_API.h is a copy of Magelight's API header (the SNSextras page host)",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/MagelightUI_API.h",
+          "sha256": "b7668dd81c2bab3ef0cfdf278cdc15d66e2ef595524c1e3a096d6b74e57c77c8"
+        }
+      ]
+    },
+    {
+      "label": "PRISMAUI-API",
+      "upstream": "prismaui",
+      "kind": "vendored",
+      "summary": "include/prismaui/PrismaUI_API.h is a copy of PrismaUI's API header (the SNSextras page host)",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/PrismaUI_API.h",
+          "sha256": "c359a4b0b20da6def31b9785e7c4986eab8bfbbc2439214b8a3eb0c0d2852041"
         }
       ]
     }

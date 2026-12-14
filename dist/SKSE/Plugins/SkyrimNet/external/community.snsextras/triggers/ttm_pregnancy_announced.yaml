@@ -1,0 +1,31 @@
+name: "ttm_pregnancy_announced"
+description: "MARAS: the mother's reaction to 'discovering' her pregnancy, held back by SNSextras while pregnancy.holdMarasAnnouncement is on"
+# Upstream: SNX:MARAS-ANNOUNCE SNX:SN-TRIGGERS (see compat/upstream.json)
+
+# Replaces M.A.R.A.S's trigger of the same name (keep SNSextras above M.A.R.A.S). MARAS fires this
+# at conception. While pregnancy.holdMarasAnnouncement is on (the default) the content is empty, so nothing about the
+# pregnancy is narrated; the SNSextras DLL also renders the announcement event itself as nothing, and the mother gets
+# her own private moment later, once she starts to wonder and once she is sure. With the setting off, she reacts as
+# MARAS intends.
+
+eventCriteria:
+  eventType: "ttm_event"
+  schemaConditions:
+    - fieldPath: "type"
+      operator: "equals"
+      value: "ttm_pregnancy_announced"
+      caseSensitive: false
+    - fieldPath: "skipTrigger"
+      operator: "equals"
+      value: false
+
+response:
+  type: "direct_narration"
+  content: "{% set _st = snsextras_state(player.UUID).settings %}{% if _st.pregHoldMarasAnnouncement %}{% else %}Have {{ originator }} react to finding out she is pregnant, in a way that fits who she is and her situation.{% endif %}"
+
+audience: "originator"
+enabled: true
+interrupt: false
+probability: 1
+cooldownSeconds: 30
+priority: 5

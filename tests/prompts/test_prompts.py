@@ -7,8 +7,8 @@ H = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(os.path.
 EXT = os.path.join(ROOT, "dist", "SKSE", "Plugins", "SkyrimNet", "external")
 tmp = tempfile.mkdtemp()
 
-# ======================= OmniSight OStim and DeD cum comments (community.sn-ostim-ded)
-L = os.path.join(EXT, "community.sn-ostim-ded")
+# ======================= OmniSight OStim and DeD cum comments (community.snsextras)
+L = os.path.join(EXT, "community.snsextras")
 PATCH = L
 PORT = L + '/prompts/submodules/omnisight_scene/0105_ostim_scene.prompt'
 B175 = PATCH + '/prompts/submodules/character_bio/0175_ded_cum.prompt'
@@ -96,6 +96,9 @@ check('0175: self facts kept in scene', B175, world(vars=BIO, ded_cum=SELF, acto
 check('0175: OCum lists it -> no duplicate locations', B175,
       world(vars=BIO, ded_cum=SELF, ocum={'101': 'Cum runs down her thighs.'}),
       want=['## Your Body', 'old, faded residue'], absent=['Cum runs down your thighs.'])
+check('0175: DeD module off -> DeD lists the locations as it does', B175,
+      world(vars=BIO, ded_cum=SELF, ocum={'101': 'Cum runs down her thighs.'}, settings={'dedCumModule': False}),
+      want=['## Your Body', 'Cum runs down your thighs.'])
 check('0175: window closed', B175, world(vars=BIO, ded_cum=NEAR, prompt_show={'101': 0}, actor_extra={'102': {'marks': ['face']}}, los=[[101, 102]]), empty=True)
 check('0175: other render mode', B175, world(vars={'actorUUID': 101, 'render_mode': 'short_inline'}, ded_cum=NEAR, actor_extra={'102': {'marks': ['face']}}, los=[[101, 102]]), empty=True)
 check('0175: player is the wearer', B175, world(vars=BIO, ded_cum={'101': dict(NEAR['101'], wearer_name='Dragonborn')}, player_extra={'marks': ['face']}, los=[[101, 20]]),
@@ -149,14 +152,14 @@ check('none: 0520', U520, world(vars=NPC, **NONE), empty=True)
 check('none: 0175', B175, world(vars=BIO, **NONE), empty=True)
 
 
-# ======================= Natural pregnancy (community.sn-natural-pregnancy)
-L = os.path.join(EXT, "community.sn-natural-pregnancy")
+# ======================= Natural pregnancy (community.snsextras)
+L = os.path.join(EXT, "community.snsextras")
 BIO = L + '/prompts/submodules/character_bio/0250_severactions_fertility.prompt'
 REL = L + '/prompts/submodules/maras_relations/0010_pregnancy.prompt'
 
 ANN = os.path.join(tmp, 'ann.prompt')
 open(ANN, 'w').write(yaml.safe_load(open(L + '/triggers/ttm_pregnancy_announced.yaml'))['response']['content'])
-for t in ('snod_pregnancy_suspects', 'snod_pregnancy_knows', 'ttm_pregnancy_announced'):
+for t in ('snsextras_pregnancy_suspects', 'snsextras_pregnancy_knows', 'ttm_pregnancy_announced'):
     d = yaml.safe_load(open(f'{L}/triggers/{t}.yaml'))
     assert d['name'] == t, t
 
@@ -308,6 +311,14 @@ pcheck('0602: others, nothing -> no note', P602, pworld(vars=OTHER, subcomp={'ma
 pcheck('0602: sections -> note above them', P602, pworld(vars=FULL, subcomp={'maras_relations': '## Who knows of X\nHer partner knows.'}),
        want=['Note: The relationship and family details below for Mirabelle Ervine', '## Who knows of X'])
 pcheck('0602: stable_split full -> nothing', P602, pworld(vars=dict(FULL, stable_split=True), subcomp={'maras_relations': 'x'}), empty=True)
+
+# ---------------- pregnancy module off (the DLL's settings as SeverActions / M.A.R.A.S have it) ----------------
+OFF = {'pregnancyModule': False, 'pregSignsAt': 0, 'pregSuspectAt': 0, 'pregKnowsAt': 0, 'pregShowsAt': 34,
+       'pregPaternity': 'named', 'pregPartnerLearns': 'knows', 'pregThoughts': False, 'pregHoldMarasAnnouncement': False}
+pcheck('module off: announcement as M.A.R.A.S', ANN, pworld(vars={'originator': 'Mirabelle Ervine'}, settings=OFF),
+       want=['Have Mirabelle Ervine react to finding out she is pregnant'])
+pcheck('module off: she knows, father named', BIO, pworld(vars=FULL, settings=OFF, preg={'101': preg('knows')}),
+       want=['The father is Dragonborn.'])
 
 print(f'{passed} passed, {failed} failed')
 sys.exit(1 if failed else 0)

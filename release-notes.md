@@ -1,8 +1,22 @@
-SNSextras 1.1.1: no duplicated or orphaned lines in prompts.
+SNSextras 1.2.0: its own settings page, module switches, and one plugin under one name.
 
-- **M.A.R.A.S's "relationship, family, pregnancy, and infidelity sections below supersede..." note** appeared once per character whenever M.A.R.A.S had any data on them, even with no section after it (seen for both the NPC and the player). SNSextras Natural Pregnancy now replaces M.A.R.A.S's relations entry point (0602) and prints the note only above sections that actually follow.
-- **Pregnancy stated twice:** for a pregnancy Fertility Mode tracks, the woman's condition and paternity now come only from the character bio; the M.A.R.A.S relations text adds just who knows of it ("## Who knows of X's pregnancy"), and nothing for other characters' view. In the default "suspected" paternity mode, the partner line no longer states the true father.
-- **DeD's ambient cue piling up:** DeD posts "nearby characters notice that ... is covered in cum" every minute and each copy stayed in the event history. New setting "DeD's ambient cue in prompts": latest only (default; the newest cue in the scene context, never stored), hidden, or as DeD.
-- **Cum locations listed twice:** where OStimNet's "### Cum covering" (OCum) already lists them, DeD's Your Body facts no longer repeat them.
+- **SNSextras page.** All settings now live on SNSextras' own in-game page, drawn by Magelight UI (PrismaUI when Magelight is not installed):
+  - **Overview:** every module with its switch, the mods SNSextras found with their versions, and warnings.
+  - One tab per module, with the module's switch at the top. Its settings grey out while it is off or its mod is missing.
+  - **General:** load notice, pause while open.
 
-Update over 1.1.0. The ambient-cue setting applies at the next save load.
+  Changes save and apply at once (Data/SKSE/Plugins/SNSextras.json).
+- **SkyrimNet's Settings > Plugins > SNSextras** shows the version and opens the page: flip "Open the SNSextras page" (it opens once the dashboard is closed), or set a hotkey there.
+- **Module switches.** OmniSight scenes, DeD cum comments, Natural pregnancy:
+  - Off leaves that mod's behaviour as it is.
+  - For pregnancy, off means she knows at once and the father is named, as SeverActions and M.A.R.A.S have it, and M.A.R.A.S's announcement fires.
+- **Clearer pregnancy settings.**
+  - The four points are shown as percentages of Fertility Mode's pregnancy length, in days and hours for your FMR setting, on a timeline with the fixed points (moves, heavy, due).
+  - Paternity and "who else learns of it" explain what each choice does.
+- **One name everywhere.**
+  - SNSextras.dll and one SkyrimNet plugin, community.snsextras ("SNSextras"), instead of SNOStimDeD.dll and two plugins.
+  - Decorators are snsextras_state and snsextras_pregnancy.
+  - Log: SKSE/SNSextras.log.
+- Includes 1.1.1's fixes (no duplicated or orphaned prompt lines).
+
+**Updating from 1.1.x:** install with Replace, not Merge, or remove the old mod first; SNSextras warns if SNOStimDeD.dll or the old plugin folders are still there. Settings start from the defaults.
