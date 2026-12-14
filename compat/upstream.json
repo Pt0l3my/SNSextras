@@ -654,6 +654,32 @@
           ]
         }
       ]
+    },
+    {
+      "label": "NND-API",
+      "upstream": "nnd",
+      "kind": "calls",
+      "summary": "src/NNDInterop.h declares NND's plugin interface v1 (RequestPluginAPI, GetName order/overloads, NameContext values); the NPC names module asks it whether NND has a name",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/include/NND_API.h",
+          "sha256": "8abc63c0b83ec47fcbaf51181a67050a4f3e6518a8ab0978a9daca6a51990a3b"
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/NND_API.h",
+          "symbols": [
+            "virtual std::string_view GetName(RE::ActorHandle actor, NameContext context) noexcept = 0;",
+            "virtual std::string_view GetName(RE::Actor* actor, NameContext context) noexcept = 0;",
+            "virtual void RevealName(RE::ActorHandle actor) noexcept = 0;",
+            "kCrosshair = 1,",
+            "GetProcAddress(pluginHandle, \"RequestPluginAPI\")",
+            "kEnemyHUD,",
+            "kOther,"
+          ]
+        }
+      ]
     }
   ]
 }

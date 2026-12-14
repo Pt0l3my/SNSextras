@@ -389,7 +389,7 @@ namespace
             w.push_back("OStimNet.dll is loaded but never registered its scene data with this SkyrimNet, so scenes stay off.");
         }
         if (const auto n = Names::GetStatus(); n.nnd && n.lists > 0 && !n.handler) {
-            w.push_back("SNSextras could not find NPCs Names Distributor's delete handler (a newer NND?), so NPC names cannot repair anyone.");
+            w.push_back("SNSextras could not reach NPCs Names Distributor's API or delete handler (a newer NND?), so NPC names cannot repair anyone.");
         }
         if (d.dedCum && d.dedFollowUp && !*d.dedFollowUp) {
             w.push_back("DeD's Follow-up Prompt is off in its MCM, so NPCs are not asked to comment on cum marks at all.");

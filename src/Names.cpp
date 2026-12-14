@@ -1,6 +1,7 @@
 #include "Names.h"
 
 #include "Integration.h"
+#include "NNDInterop.h"
 #include "Page.h"
 #include "Versions.h"
 
@@ -10,8 +11,8 @@
 #include <unordered_set>
 
 // SNX:NND-BLANK-CACHE: NND (Distributor.cpp) caches an empty name for an NPC it cannot name and only retries when its
-// name lists change; its TESFormDeleteEvent handler does nothing but drop that NPC's cached entry; and its
-// GetDisplayFullName hook returns the game's own name when it has none.
+// name lists change; its TESFormDeleteEvent handler does nothing but drop that NPC's cached entry; and its API's
+// GetName returns nothing for such an NPC (and the name for any NPC it has named, obscured or not).
 // SNX:NND-NAME-LISTS: name lists are Data/SKSE/Plugins/NPCsNamesDistributor/<Keyword>.json, used for NPCs that carry
 // the keyword of the same name (Tamrielic Names hands them out through SPID).
 
@@ -23,6 +24,7 @@ namespace
     Names::Status g_status;
     std::vector<std::string> g_lists;              // keyword editor IDs, from the name list files
     DeleteSink* g_sink = nullptr;                  // NND's form-delete handler; game thread
+    NNDInterop::Interface1* g_nnd = nullptr;       // NND's API; game thread
     bool g_loading = false;                        // game thread
     std::unordered_set<RE::FormID> g_tried;        // NPCs already repaired or tried since the last load; game thread
 
@@ -89,11 +91,15 @@ namespace
         return base && base->GetName() ? base->GetName() : "";
     }
 
-    // NND's hook answers GetDisplayFullName with its name, or with the game's own name when it has none.
-    std::string ShownName(RE::Actor* a_actor)
+    // What NND itself has for this NPC: its name as NND would show it anywhere else ("Other"), or "" when it has none.
+    // Asked through NND's API, so a name NND has is never mistaken for a missing one.
+    std::string NndName(RE::Actor* a_actor)
     {
-        const char* n = a_actor->GetDisplayFullName();
-        return n ? n : "";
+        if (!g_nnd) {
+            return {};
+        }
+        const auto view = g_nnd->GetName(a_actor, NNDInterop::Context::kOther);
+        return std::string(view);
     }
 
     bool HasNameList(RE::Actor* a_actor)
@@ -122,7 +128,7 @@ namespace
     // Game thread. True when this NPC was repaired.
     bool Check(RE::Actor* a_actor, bool a_atLoad)
     {
-        if (!a_actor || a_actor->IsPlayerRef() || !g_sink || g_lists.empty()) {
+        if (!a_actor || a_actor->IsPlayerRef() || !g_sink || !g_nnd || g_lists.empty()) {
             return false;
         }
         const auto* base = a_actor->GetActorBase();
@@ -132,15 +138,15 @@ namespace
         if (!g_tried.insert(a_actor->GetFormID()).second) {
             return false;
         }
-        const auto gameName = GameName(a_actor);
-        if (gameName.empty() || ShownName(a_actor) != gameName) {
-            return false;   // NND has a name for this NPC
+        if (!NndName(a_actor).empty()) {
+            return false;   // NND has a name for this NPC: never touched
         }
+        const auto gameName = GameName(a_actor);
         RE::TESFormDeleteEvent forget{};
         forget.formID = a_actor->GetFormID();
         g_sink->ProcessEvent(&forget, RE::ScriptEventSourceHolder::GetSingleton()->GetEventSource<RE::TESFormDeleteEvent>());
-        const auto now = ShownName(a_actor);
-        if (now.empty() || now == gameName) {
+        const auto now = NndName(a_actor);
+        if (now.empty()) {
             logger::info("names: NND still has no name for [{:08X}] '{}'", a_actor->GetFormID(), gameName);
             return false;
         }
@@ -164,7 +170,7 @@ namespace
         }
         if (!g_sink && GetModuleHandleW(L"NPCsNamesDistributor.dll")) {
             g_sink = FindNndSink();   // registered before kDataLoaded; looked for again in case it came later
-            if (g_sink) {
+            if (g_sink && g_nnd) {
                 {
                     std::scoped_lock lock(g_lock);
                     g_status.handler = true;
@@ -172,7 +178,7 @@ namespace
                 Integration::DetectionChanged();
             }
         }
-        if (!ModuleOn() || !g_sink) {
+        if (!ModuleOn() || !g_sink || !g_nnd) {
             return;
         }
         int checked = 0, repaired = 0;
@@ -230,16 +236,17 @@ namespace Names
         if (nnd) {
             g_lists = ReadNameLists();
             g_sink = FindNndSink();
+            g_nnd = NNDInterop::Request();
         }
         {
             std::scoped_lock lock(g_lock);
             g_status.nnd = nnd;
             g_status.version = nnd ? Versions::Dll(L"NPCsNamesDistributor.dll") : "";
             g_status.lists = static_cast<int>(g_lists.size());
-            g_status.handler = g_sink != nullptr;
+            g_status.handler = g_sink != nullptr && g_nnd != nullptr;
         }
-        logger::info("names: NND {} {}, {} name list(s), delete handler {}", nnd ? "found" : "not found", g_status.version,
-            g_lists.size(), g_sink ? "found" : "not found");
+        logger::info("names: NND {} {}, {} name list(s), delete handler {}, API {}", nnd ? "found" : "not found", g_status.version,
+            g_lists.size(), g_sink ? "found" : "not found", g_nnd ? "found" : "not found");
         if (nnd && !g_lists.empty()) {
             if (auto* holder = RE::ScriptEventSourceHolder::GetSingleton()) {
                 holder->AddEventSink<RE::TESObjectLoadedEvent>(LoadedSink::Get());

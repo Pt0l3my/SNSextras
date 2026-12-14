@@ -153,17 +153,19 @@ decorators (DeD_Cum.esp or DeDService.dll missing), the DLL registers stand-ins 
 
 ### Console Script Editor
 
-Each script has a name and any number of rows, edited in a code view with numbered rows and VS Code colours (comments,
-references, commands, keywords, form IDs and numbers, strings). Pressing a script's button runs its rows in order, each
-as if typed into the console, at the console's selected reference if there is one (otherwise write `player.` and the
-like). Empty rows and rows starting with `;`, `#` or `//` are skipped. Each command is echoed to the console as
-`[script name] command`.
+Write console commands, one per row, in the **New script** editor at the bottom, give the script a name and press
+**Save as button**: the script becomes a button in the list above, and the editor clears for the next one. Pressing a
+script's button runs its rows in order, each as if typed into the console, at the console's selected reference if there
+is one (otherwise write `player.` and the like). Empty rows and rows starting with `;`, `#` or `//` are skipped, and
+each command is echoed to the console as `[script name] command`.
 
-- **New script** starts one; the pencil on a button opens it to edit, rename, move or delete (Delete asks for a second
-  click). **Run** in the editor saves first. Tab inserts four spaces; Ctrl+S saves.
+- Next to each button: **Rename** (renames it in place; Enter saves, Escape cancels) and **Edit** (opens that script's
+  editor right under it: Save, Run, Close, move up or down, and Delete, which asks for a second click).
+- The editors are code views with numbered rows, a current-line highlight and VS Code colours (comments, references,
+  commands, keywords, form IDs and numbers, strings). Tab inserts four spaces; Ctrl+S saves; Run saves first.
 - Scripts are kept in `Data/SKSE/Plugins/SNSextras_ConsoleScripts.json` (MO2 keeps it in Overwrite).
-- While the page is open, its hotkey does not close it, so the key can be typed into the editor; close with Escape or
-  the close button. An unsaved edit stays in the editor until the page is reloaded.
+- While the page is open, its hotkey does not close it, so the key can be typed into an editor; close with Escape or
+  the close button.
 
 ## How NPC names works
 
@@ -174,8 +176,8 @@ no keyword, stores an empty name in the save, and never tries again (NND 2.6.4 `
 when its name lists change, at load time, when most NPCs have no keyword yet).
 
 The DLL checks each NPC whose 3D loads, and every NPC around the player a few seconds after each save load. For an NPC
-that is not unique, carries a name-list keyword, and still shows the game's own name, it calls NND's own form-delete
-handler for that NPC (only NND's, found by its address inside NPCsNamesDistributor.dll), so NND drops the empty entry,
+that is not unique, carries a name-list keyword, and for which NND's own API (`GetName`) returns nothing, it calls
+NND's own form-delete handler for that NPC (only NND's, found by its address inside NPCsNamesDistributor.dll), so NND drops the empty entry,
 then asks for the name again, and NND names the NPC with its keyword. Each repair is logged
 (`names: [formID] 'Bandit' -> 'Hrolf [Bandit]'`). NND keeps the new names in the save as it does any other. NPCs that
 already have a name are never touched, and an NPC that NND still cannot name is tried once per load.

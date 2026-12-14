@@ -191,28 +191,39 @@
   .btn:disabled { opacity: 0.4; cursor: default; }
 
   /* console scripts */
-  .script-bar { display: flex; flex-wrap: wrap; gap: calc(8px * var(--s)); padding: calc(14px * var(--s)) calc(16px * var(--s)); align-items: center; }
-  .sbtn { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel-2); }
-  .sbtn.editing { border-color: var(--accent); }
-  .sbtn button { font: inherit; font-size: calc(14px * var(--s)); background: none; border: 0; color: var(--text); cursor: pointer;
-                 padding: calc(7px * var(--s)) calc(12px * var(--s)); }
-  .sbtn .run::before { content: "\25B6"; color: var(--ok); font-size: 0.75em; margin-right: calc(7px * var(--s)); }
-  .sbtn .run:hover { background: rgba(127, 179, 138, 0.12); }
-  .sbtn .edit { border-left: 1px solid var(--line); color: var(--muted); padding-left: calc(9px * var(--s)); padding-right: calc(9px * var(--s)); }
-  .sbtn .edit:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
-  .empty { color: var(--faint); font-size: calc(13px * var(--s)); }
+  .srow { border-bottom: 1px solid var(--line); }
+  .srow:last-child { border-bottom: 0; }
+  .srow-head { display: flex; align-items: center; gap: calc(8px * var(--s)); padding: calc(10px * var(--s)) calc(14px * var(--s)); }
+  .srow.open .srow-head { background: rgba(217, 165, 74, 0.06); }
+  .runbtn { font: inherit; font-size: calc(14px * var(--s)); color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+            border-radius: var(--radius); padding: calc(7px * var(--s)) calc(14px * var(--s)); cursor: pointer; max-width: 60%;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .runbtn::before { content: "\25B6"; color: var(--ok); font-size: 0.75em; margin-right: calc(8px * var(--s)); }
+  .runbtn:hover { border-color: rgba(127, 179, 138, 0.7); background: rgba(127, 179, 138, 0.1); }
+  .srow-head .meta { color: var(--faint); font-size: calc(12px * var(--s)); }
+  .srow-head .spacer { flex: 1; }
+  .mini { font: inherit; font-size: calc(12px * var(--s)); color: var(--muted); background: none; border: 1px solid var(--line);
+          border-radius: calc(5px * var(--s)); padding: calc(3px * var(--s)) calc(9px * var(--s)); cursor: pointer; }
+  .mini:hover { color: var(--text); border-color: #4a515d; }
+  .mini.on { color: var(--accent); border-color: rgba(217, 165, 74, 0.6); }
+  .rename { font: inherit; font-size: calc(14px * var(--s)); color: var(--text); background: #1e1e1e; border: 1px solid #007fd4;
+            border-radius: var(--radius); padding: calc(6px * var(--s)) calc(10px * var(--s)); outline: none; min-width: 40%; }
+  .srow .editor { margin: 0 calc(14px * var(--s)) calc(14px * var(--s)); }
+  .empty { color: var(--faint); font-size: calc(13px * var(--s)); padding: calc(14px * var(--s)) calc(16px * var(--s)); }
   #runStatus { min-height: calc(20px * var(--s)); color: var(--ok); font-size: calc(13px * var(--s)); padding: calc(6px * var(--s)) calc(2px * var(--s)); }
 
-  .editor { margin-top: calc(6px * var(--s)); overflow: hidden; border-color: #2d2d2d; }
+  .editor { overflow: hidden; border: 1px solid #2d2d2d; border-radius: var(--radius); }
   .ed-head { display: flex; gap: calc(8px * var(--s)); align-items: center; padding: calc(10px * var(--s)) calc(12px * var(--s));
              background: #252526; border-bottom: 1px solid #2d2d2d; }
+  .ed-head .spacer { flex: 1; }
   .ed-head input { flex: 1; min-width: 0; font: inherit; font-size: calc(15px * var(--s)); color: var(--text); background: #1e1e1e;
                    border: 1px solid #3c3c3c; border-radius: calc(4px * var(--s)); padding: calc(6px * var(--s)) calc(10px * var(--s)); outline: none; }
   .ed-head input:focus { border-color: #007fd4; }
+  .ed-title { color: var(--muted); font-size: calc(13px * var(--s)); }
   .dirty { color: var(--accent); font-size: calc(12px * var(--s)); white-space: nowrap; }
 
   /* the code view: VS Code Dark+ colours */
-  .code { --lh: calc(21px * var(--s)); display: grid; grid-template-columns: auto 1fr; height: calc(330px * var(--s)); background: #1e1e1e;
+  .code { --lh: calc(21px * var(--s)); display: grid; grid-template-columns: auto 1fr; height: calc(240px * var(--s)); background: #1e1e1e;
           font: calc(14px * var(--s)) / var(--lh) Consolas, "Cascadia Mono", "Courier New", monospace; }
   .gutter { overflow: hidden; text-align: right; color: #6e7681; padding: calc(8px * var(--s)) calc(12px * var(--s)) calc(8px * var(--s)) calc(16px * var(--s));
             min-width: calc(48px * var(--s)); user-select: none; }
@@ -381,30 +392,11 @@
 
       <section id="tab-scripts">
         <h2>Console Script Editor</h2>
-        <p class="lead">Each script is a button: pressing it runs its rows in order as console commands, at the console's selected reference if there is one (otherwise use <code>player.</code> and the like). Empty rows and rows starting with <code>;</code>, <code>#</code> or <code>//</code> are skipped. The pencil edits, renames or deletes a script.</p>
-        <div class="card"><div class="script-bar" id="scriptButtons"></div></div>
+        <p class="lead">Write console commands, one per row, and save them as a script: it becomes a button, and pressing it runs every row in order as if typed into the console (at the console's selected reference if there is one; otherwise write <code>player.</code> and the like). Rows starting with <code>;</code>, <code>#</code> or <code>//</code> are comments.</p>
+        <div class="card" id="scriptList"></div>
         <div id="runStatus"></div>
-        <div class="card editor" id="editor" style="display:none">
-          <div class="ed-head">
-            <input id="edName" maxlength="80" placeholder="Script name" spellcheck="false">
-            <span class="dirty" id="edDirty"></span>
-            <button class="btn" id="edLeft" title="Move this button earlier">&#9664;</button>
-            <button class="btn" id="edRight" title="Move this button later">&#9654;</button>
-            <button class="btn" id="edRun" title="Save, then run">Run</button>
-            <button class="btn primary" id="edSave">Save</button>
-            <button class="btn" id="edClose">Close</button>
-            <button class="btn danger" id="edDelete">Delete</button>
-          </div>
-          <div class="code">
-            <div class="gutter" id="gutter"></div>
-            <div class="codewrap" id="codewrap">
-              <div class="curline" id="curline"></div>
-              <pre id="hl" aria-hidden="true"></pre>
-              <textarea id="code" spellcheck="false" wrap="off" autocomplete="off"></textarea>
-            </div>
-          </div>
-          <div class="ed-foot"><span id="edPos">Ln 1, Col 1</span><span class="spacer"></span><span id="edCount"></span><span>Skyrim console</span></div>
-        </div>
+        <h3>New script</h3>
+        <div class="card editor" id="composer"></div>
       </section>
 
       <section id="tab-general">
@@ -597,8 +589,11 @@
 
 
   // ---- console scripts ----------------------------------------------------------------------------------------
-  var draft = null;          // { id, key, name, text, saved: { name, text }, runAfter }
-  var lastRunSerial = -1, runTimer = 0, deleteArmed = 0;
+  // Two kinds of editor share one builder: the "New script" composer below the list, and the editor that opens under a
+  // saved script's row when its Edit button is pressed (one at a time). Saving the composer turns it into a button and
+  // clears the composer for the next script.
+  var composer = null, openEd = null, renaming = null;   // renaming: { id, value }
+  var lastRunSerial = -1, runTimer = 0, saveSeq = 0;
   var KEYWORDS = { set: 1, to: 1, if: 1, endif: 1, else: 1, elseif: 1, return: 1 };
 
   function isComment(t) { return /^(;|#|\/\/)/.test(t); }
@@ -632,147 +627,229 @@
   function countCommands(lines) {
     return lines.filter(function (l) { var t = l.trim(); return t && !isComment(t); }).length;
   }
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+  function scriptById(id) { return ((state && state.scripts) || []).filter(function (x) { return x.id === id; })[0]; }
 
-  function caretLine() {
-    var ta = $('code'), before = ta.value.slice(0, ta.selectionStart);
-    var line = before.split('\n').length;
-    return { line: line, col: before.length - before.lastIndexOf('\n') };
+  // One editor. opts.script: the saved script it edits (null for the composer).
+  function Editor(opts) {
+    var ed = this;
+    ed.script = opts.script || null;
+    ed.saved = ed.script ? ed.script.lines.join('\n') : '';
+    ed.el = document.createElement('div');
+    ed.el.className = 'editor';
+    ed.el.innerHTML =
+      '<div class="ed-head">' +
+        (ed.script ? '<span class="ed-title">Editing</span>' : '<input class="ed-name" maxlength="80" placeholder="Name for this script" spellcheck="false">') +
+        '<span class="dirty"></span><span class="spacer"></span>' +
+        (ed.script ? '<button class="btn ed-up" title="Move this script up">&#9650;</button><button class="btn ed-down" title="Move this script down">&#9660;</button>' : '') +
+        '<button class="btn ed-run" title="Save, then run">' + (ed.script ? 'Run' : 'Save and run') + '</button>' +
+        '<button class="btn primary ed-save">' + (ed.script ? 'Save' : 'Save as button') + '</button>' +
+        (ed.script ? '<button class="btn ed-close">Close</button><button class="btn danger ed-delete">Delete</button>' : '') +
+      '</div>' +
+      '<div class="code"><div class="gutter"></div><div class="codewrap"><div class="curline"></div><pre class="hl" aria-hidden="true"></pre>' +
+        '<textarea spellcheck="false" wrap="off" autocomplete="off"></textarea></div></div>' +
+      '<div class="ed-foot"><span class="pos">Ln 1, Col 1</span><span class="spacer"></span><span class="count"></span><span>Skyrim console</span></div>';
+    ed.q = function (sel) { return ed.el.querySelector(sel); };
+    ed.ta = ed.q('textarea');
+    ed.ta.value = ed.saved;
+    var paint = function () { ed.paint(); };
+    ['input', 'click', 'keyup', 'select'].forEach(function (ev) { ed.ta.addEventListener(ev, paint); });
+    ed.ta.addEventListener('scroll', function () { ed.sync(); });
+    ed.ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        var a = ed.ta.selectionStart, b = ed.ta.selectionEnd;
+        ed.ta.value = ed.ta.value.slice(0, a) + '    ' + ed.ta.value.slice(b);
+        ed.ta.selectionStart = ed.ta.selectionEnd = a + 4;
+        ed.paint();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        ed.save(false);
+      }
+    });
+    if (!ed.script) {
+      ed.q('.ed-name').addEventListener('input', paint);
+      ed.q('.ed-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ed.ta.focus(); } });
+    }
+    ed.q('.ed-save').addEventListener('click', function () { ed.save(false); });
+    ed.q('.ed-run').addEventListener('click', function () { ed.save(true); });
+    if (ed.script) {
+      ed.q('.ed-close').addEventListener('click', function () { closeEditor(); });
+      ed.q('.ed-up').addEventListener('click', function () { send('scriptMove', JSON.stringify({ id: ed.script.id, by: -1 })); });
+      ed.q('.ed-down').addEventListener('click', function () { send('scriptMove', JSON.stringify({ id: ed.script.id, by: 1 })); });
+      var del = ed.q('.ed-delete'), armed = 0;
+      del.addEventListener('click', function () {
+        if (!armed) {
+          armed = setTimeout(function () { armed = 0; del.classList.remove('armed'); del.textContent = 'Delete'; }, 3000);
+          del.classList.add('armed');
+          del.textContent = 'Click again to delete';
+          return;
+        }
+        clearTimeout(armed);
+        send('scriptDelete', JSON.stringify({ id: ed.script.id }));
+        closeEditor();
+      });
+    }
+    ed.paint();
   }
-  function paintCode() {
-    var ta = $('code'), lines = ta.value.split('\n'), pos = caretLine();
-    $('hl').innerHTML = lines.map(hlLine).join('\n') + '\n';
+  Editor.prototype.caret = function () {
+    var before = this.ta.value.slice(0, this.ta.selectionStart);
+    return { line: before.split('\n').length, col: before.length - before.lastIndexOf('\n') };
+  };
+  Editor.prototype.paint = function () {
+    var lines = this.ta.value.split('\n'), pos = this.caret();
+    this.q('.hl').innerHTML = lines.map(hlLine).join('\n') + '\n';
     var g = '';
     for (var i = 1; i <= lines.length; i++) g += '<div' + (i === pos.line ? ' class="cur"' : '') + '>' + i + '</div>';
-    $('gutter').innerHTML = g;
-    syncScroll();
-    $('edPos').textContent = 'Ln ' + pos.line + ', Col ' + pos.col;
-    var n = countCommands(lines);
-    $('edCount').textContent = lines.length + ' row' + (lines.length === 1 ? '' : 's') + ' · ' + n + ' command' + (n === 1 ? '' : 's');
-    if (draft) {
-      draft.text = ta.value;
-      draft.name = $('edName').value;
-      var dirty = !draft.id || draft.text !== draft.saved.text || draft.name !== draft.saved.name;
-      $('edDirty').textContent = dirty ? (draft.id ? 'unsaved changes' : 'new, not saved yet') : '';
+    this.q('.gutter').innerHTML = g;
+    this.sync();
+    this.q('.pos').textContent = 'Ln ' + pos.line + ', Col ' + pos.col;
+    this.q('.count').textContent = plural(lines.length, 'row') + ' · ' + plural(countCommands(lines), 'command');
+    var dirty = this.script ? this.ta.value !== this.saved : (this.ta.value.trim() !== '' || this.q('.ed-name').value.trim() !== '');
+    this.q('.dirty').textContent = dirty ? (this.script ? 'unsaved changes' : 'not saved yet') : '';
+  };
+  Editor.prototype.sync = function () {
+    var ta = this.ta, lh = parseFloat(getComputedStyle(ta).lineHeight) || 21, pad = parseFloat(getComputedStyle(ta).paddingTop) || 0;
+    this.q('.hl').scrollTop = ta.scrollTop;
+    this.q('.hl').scrollLeft = ta.scrollLeft;
+    this.q('.gutter').scrollTop = ta.scrollTop;
+    this.q('.curline').style.top = (pad + (this.caret().line - 1) * lh - ta.scrollTop) + 'px';
+  };
+  Editor.prototype.save = function (runAfter) {
+    var lines = this.ta.value.split('\n');
+    this.key = 'k' + (++saveSeq);
+    this.runAfter = !!runAfter;
+    if (this.script) {
+      send('scriptSave', JSON.stringify({ id: this.script.id, name: this.script.name, lines: lines, draft: this.key }));
+    } else {
+      if (!this.ta.value.trim() && !this.q('.ed-name').value.trim()) return;
+      send('scriptSave', JSON.stringify({ id: '', name: this.q('.ed-name').value, lines: lines, draft: this.key }));
     }
-  }
-  function syncScroll() {
-    var ta = $('code'), lh = parseFloat(getComputedStyle($('code')).lineHeight) || 21;
-    $('hl').scrollTop = ta.scrollTop;
-    $('hl').scrollLeft = ta.scrollLeft;
-    $('gutter').scrollTop = ta.scrollTop;
-    var pad = parseFloat(getComputedStyle(ta).paddingTop) || 0;
-    $('curline').style.top = (pad + (caretLine().line - 1) * lh - ta.scrollTop) + 'px';
-  }
+  };
+  Editor.prototype.saveDone = function (id) {
+    if (this.script) {
+      this.saved = this.ta.value;
+      this.paint();
+    } else {
+      // The composer's script is a button now: clear the composer for the next one.
+      this.ta.value = '';
+      this.q('.ed-name').value = '';
+      this.paint();
+    }
+    if (this.runAfter) send('scriptRun', JSON.stringify({ id: id }));
+    this.runAfter = false;
+  };
 
-  function openEditor(script) {
-    draft = script ?
-      { id: script.id, key: '', name: script.name, text: (script.lines || []).join('\n'), saved: { name: script.name, text: (script.lines || []).join('\n') } } :
-      { id: '', key: '', name: '', text: '', saved: { name: '', text: '' } };
-    $('editor').style.display = '';
-    $('edName').value = draft.name;
-    $('code').value = draft.text;
-    disarmDelete();
-    paintCode();
+  function openEditor(id) {
+    var sc = scriptById(id);
+    if (!sc) return;
+    if (openEd && openEd.script.id === id) { closeEditor(); return; }
+    openEd = new Editor({ script: sc });
+    listSig = '';
     renderScripts();
-    (script ? $('code') : $('edName')).focus();
+    openEd.ta.focus();
+    openEd.paint();
   }
   function closeEditor() {
-    draft = null;
-    $('editor').style.display = 'none';
+    openEd = null;
+    listSig = '';
     renderScripts();
   }
-  function saveDraft(runAfter) {
-    if (!draft) return;
-    paintCode();
-    draft.key = String(Date.now()) + Math.random().toString(16).slice(2);
-    draft.runAfter = !!runAfter;
-    send('scriptSave', JSON.stringify({ id: draft.id, name: draft.name, lines: draft.text.split('\n'), draft: draft.key }));
-  }
-  function disarmDelete() { deleteArmed = 0; $('edDelete').classList.remove('armed'); $('edDelete').textContent = 'Delete'; }
-
-  function renderScripts() {
-    var bar = $('scriptButtons'), list = (state && state.scripts) || [];
-    var html = list.map(function (sc) {
-      var n = countCommands(sc.lines || []);
-      return '<span class="sbtn' + (draft && draft.id === sc.id ? ' editing' : '') + '" data-id="' + esc(sc.id) + '">' +
-        '<button class="run" title="Run ' + n + ' command' + (n === 1 ? '' : 's') + '">' + esc(sc.name) + '</button>' +
-        '<button class="edit" title="Edit">&#9998;</button></span>';
-    }).join('');
-    bar.innerHTML = (html || '<span class="empty">No scripts yet.</span>') + '<button class="btn" id="newScript">+ New script</button>';
-    bar.querySelectorAll('.sbtn').forEach(function (el) {
-      var id = el.getAttribute('data-id');
-      el.querySelector('.run').addEventListener('click', function () { send('scriptRun', JSON.stringify({ id: id })); });
-      el.querySelector('.edit').addEventListener('click', function () {
-        var sc = list.filter(function (x) { return x.id === id; })[0];
-        if (sc) openEditor(sc);
-      });
-    });
-    $('newScript').addEventListener('click', function () { openEditor(null); });
-    if (draft) {
-      $('edLeft').disabled = $('edRight').disabled = !draft.id;
-      $('edDelete').disabled = false;
+  function commitRename() {
+    if (!renaming) return;
+    var sc = scriptById(renaming.id), name = renaming.value.trim();
+    renaming = null;
+    if (sc && name && name !== sc.name) {
+      send('scriptSave', JSON.stringify({ id: sc.id, name: name, lines: sc.lines, draft: '' }));
+      sc.name = name;   // shown at once; the plugin's state follows
     }
+    renderScripts();
+  }
+
+  var listSig = '';
+  function renderScripts() {
+    var host = $('scriptList'), list = (state && state.scripts) || [];
+    if (openEd && !scriptById(openEd.script.id)) openEd = null;
+    if (renaming && !scriptById(renaming.id)) renaming = null;
+    renderRunStatus();
+    if (!composer) {
+      composer = new Editor({ script: null });
+      $('composer').appendChild(composer.el);
+    }
+    // Rebuild the list only when it changed, and keep the open editor's focus, caret and scroll across a rebuild.
+    var sig = JSON.stringify([list, openEd ? openEd.script.id : '', renaming ? renaming.id : '']);
+    if (sig === listSig) return;
+    listSig = sig;
+    var keep = null;
+    if (openEd && openEd.el.contains(document.activeElement)) {
+      var f = document.activeElement;
+      keep = { el: f, a: f.selectionStart, b: f.selectionEnd };
+    }
+    var top = openEd ? openEd.ta.scrollTop : 0, left = openEd ? openEd.ta.scrollLeft : 0;
+    host.innerHTML = '';
+    if (!list.length) host.innerHTML = '<div class="empty">No scripts yet: write one below and save it as a button.</div>';
+    list.forEach(function (sc) {
+      var row = document.createElement('div'), isOpen = openEd && openEd.script.id === sc.id;
+      row.className = 'srow' + (isOpen ? ' open' : '');
+      var head = document.createElement('div');
+      head.className = 'srow-head';
+      var n = countCommands(sc.lines || []);
+      if (renaming && renaming.id === sc.id) {
+        head.innerHTML = '<input class="rename" maxlength="80" spellcheck="false"><button class="mini on rn-ok">Save name</button><button class="mini rn-cancel">Cancel</button>';
+        var inp = head.querySelector('.rename');
+        inp.value = renaming.value;
+        inp.addEventListener('input', function () { renaming.value = inp.value; });
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); renaming = null; renderScripts(); }
+        });
+        head.querySelector('.rn-ok').addEventListener('click', commitRename);
+        head.querySelector('.rn-cancel').addEventListener('click', function () { renaming = null; renderScripts(); });
+        setTimeout(function () { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 0);
+      } else {
+        head.innerHTML = '<button class="runbtn" title="Run ' + plural(n, 'command') + '">' + esc(sc.name) + '</button>' +
+          '<span class="meta">' + plural(n, 'command') + '</span><span class="spacer"></span>' +
+          '<button class="mini rn" title="Rename this script">Rename</button>' +
+          '<button class="mini ed' + (isOpen ? ' on' : '') + '" title="Edit its commands">' + (isOpen ? 'Editing' : 'Edit') + '</button>';
+        head.querySelector('.runbtn').addEventListener('click', function () { send('scriptRun', JSON.stringify({ id: sc.id })); });
+        head.querySelector('.rn').addEventListener('click', function () { renaming = { id: sc.id, value: sc.name }; renderScripts(); });
+        head.querySelector('.ed').addEventListener('click', function () { openEditor(sc.id); });
+      }
+      row.appendChild(head);
+      if (isOpen) {
+        openEd.script = sc;
+        row.appendChild(openEd.el);
+      }
+      host.appendChild(row);
+    });
+    if (openEd) {
+      openEd.ta.scrollTop = top;
+      openEd.ta.scrollLeft = left;
+      openEd.paint();
+    }
+    if (keep) {
+      keep.el.focus();
+      if (typeof keep.a === 'number' && keep.el.setSelectionRange) keep.el.setSelectionRange(keep.a, keep.b);
+    }
+  }
+
+  function renderRunStatus() {
     var run = (state && state.scriptRun) || {};
     if (lastRunSerial === -1) {
       lastRunSerial = run.serial || 0;   // a run from before the page loaded is not news
     } else if (run.serial && run.serial !== lastRunSerial) {
-      {
-        $('runStatus').textContent = 'Ran “' + run.name + '”: ' + run.ran + ' command' + (run.ran === 1 ? '' : 's') +
-          (run.skipped ? ', ' + run.skipped + ' row' + (run.skipped === 1 ? '' : 's') + ' skipped' : '') + '.';
-        clearTimeout(runTimer);
-        runTimer = setTimeout(function () { $('runStatus').textContent = ''; }, 5000);
-      }
+      $('runStatus').textContent = 'Ran “' + run.name + '”: ' + plural(run.ran, 'command') +
+        (run.skipped ? ', ' + plural(run.skipped, 'row') + ' skipped' : '') + '.';
+      clearTimeout(runTimer);
+      runTimer = setTimeout(function () { $('runStatus').textContent = ''; }, 5000);
       lastRunSerial = run.serial;
     }
   }
 
-  function bindEditor() {
-    var ta = $('code');
-    ['input', 'click', 'keyup', 'select'].forEach(function (ev) { ta.addEventListener(ev, paintCode); });
-    ta.addEventListener('scroll', syncScroll);
-    $('edName').addEventListener('input', paintCode);
-    ta.addEventListener('keydown', function (e) {
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        var a = ta.selectionStart, b = ta.selectionEnd;
-        ta.value = ta.value.slice(0, a) + '    ' + ta.value.slice(b);
-        ta.selectionStart = ta.selectionEnd = a + 4;
-        paintCode();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-        e.preventDefault();
-        saveDraft(false);
-      }
-    });
-    $('edName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ta.focus(); } });
-    $('edSave').addEventListener('click', function () { saveDraft(false); });
-    $('edRun').addEventListener('click', function () { saveDraft(true); });
-    $('edClose').addEventListener('click', closeEditor);
-    $('edLeft').addEventListener('click', function () { if (draft && draft.id) send('scriptMove', JSON.stringify({ id: draft.id, by: -1 })); });
-    $('edRight').addEventListener('click', function () { if (draft && draft.id) send('scriptMove', JSON.stringify({ id: draft.id, by: 1 })); });
-    $('edDelete').addEventListener('click', function () {
-      if (!draft) return;
-      if (!draft.id) { closeEditor(); return; }   // never saved: nothing to delete
-      if (!deleteArmed) {
-        deleteArmed = setTimeout(disarmDelete, 3000);
-        $('edDelete').classList.add('armed');
-        $('edDelete').textContent = 'Click again to delete';
-        return;
-      }
-      clearTimeout(deleteArmed);
-      send('scriptDelete', JSON.stringify({ id: draft.id }));
-      closeEditor();
-    });
-  }
-
   window.snsxScriptSaved = guarded('snsxScriptSaved', function (arg) {
     var r = typeof arg === 'string' ? JSON.parse(arg) : arg;
-    if (!draft || !r || r.draft !== draft.key) return;
-    draft.id = r.id;
-    draft.saved = { name: draft.name.trim() || 'Untitled', text: draft.text };
-    if (!draft.name.trim()) { draft.name = 'Untitled'; $('edName').value = draft.name; }
-    paintCode();
-    renderScripts();
-    if (draft.runAfter) { draft.runAfter = false; send('scriptRun', JSON.stringify({ id: draft.id })); }
+    if (!r || !r.draft) return;
+    [composer, openEd].forEach(function (ed) { if (ed && ed.key === r.draft) ed.saveDone(r.id); });
   });
 
   // ---- render -------------------------------------------------------------------------------------------------
@@ -924,10 +1001,9 @@
   $('shade').addEventListener('mousedown', function (e) { if (e.target === $('shade')) send('close', ''); });
 
   function applyScale() { document.documentElement.style.setProperty('--s', String(Math.max(0.6, Math.min(2, window.innerHeight / 1080)))); }
-  window.addEventListener('resize', function () { applyScale(); if (state) renderPregnancy(); if (draft) paintCode(); });
+  window.addEventListener('resize', function () { applyScale(); if (state) renderPregnancy(); if (openEd) openEd.paint(); if (composer) composer.paint(); });
   applyScale();
   buildSliders();
-  bindEditor();
 
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
@@ -989,7 +1065,7 @@
       }
     };
     var m = /[?&]tab=(\w+)/.exec(location.search); if (m) tab = m[1];
-    if (/[?&]edit\b/.test(location.search)) setTimeout(function () { openEditor(demo.scripts[0]); }, 50);
+    if (/[?&]edit\b/.test(location.search)) setTimeout(function () { openEditor(demo.scripts[0].id); }, 50);
     var off = /[?&]off=(\w+)/.exec(location.search); if (off) { demo.modules[off[1]].available = false; }
   }
   sendReady();
