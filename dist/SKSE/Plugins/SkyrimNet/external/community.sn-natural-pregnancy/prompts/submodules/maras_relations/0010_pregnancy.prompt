@@ -3,6 +3,8 @@
    father, who has been told) are kept and timed to what each person could know: the mother only once she is sure of
    it, her partner and the father once it shows (or once she is sure, per pregnancy.partnerLearns), everyone else once
    it shows. Paternity follows pregnancy.paternity. A pregnancy Fertility Mode does not track keeps MARAS's timing.
+   For a pregnancy Fertility Mode tracks, the woman's own condition and paternity are already in the character bio
+   (0250), so this file adds only who knows of it, and nothing for other people's view, so no fact appears twice.
    Upstream: SNX:MARAS-REL-0010 SNX:MARAS-REL-PARENT SNX:MARAS-PROFILE SNX:SN-TEMPLATE-FUNCS (see compat/upstream.json) #}
 {% if ttm_is_registered(actorUUID) %}
 {% set _n = decnpc(actorUUID).name %}
@@ -17,7 +19,7 @@
 {% set _shows = not _hiddenEarly %}
 {% if _staged %}{% set _knows = _p.stage == "knows" %}{% set _shows = _p.shows %}{% endif %}
 {% if render_mode == "dialogue_target" %}
-{% if _shows %}
+{% if _shows and not _staged %}
 ## {{ _n }}'s pregnancy
 {{ _n }} is visibly pregnant.
 {% endif %}
@@ -31,20 +33,32 @@
 {% if not _staged %}{% set _mode = "named" %}{% endif %}
 {% set _secretForPartner = existsIn(preg, "is_secret_for_partner") and preg.is_secret_for_partner %}
 {% set _secretForBio = existsIn(preg, "is_secret_for_bio_father") and preg.is_secret_for_bio_father %}
+{% set _who = [] %}
+{% if _partner != "" %}
+{% set _partnerKnows = not _hiddenEarly %}
+{% if _staged %}{% set _partnerKnows = _shows or (not _hiddenEarly and _st.pregPartnerLearns == "knows") %}{% endif %}
+{% if _partnerKnows %}
+{% set _line = "Her partner " + _partner + " knows she is with child" %}
+{% if _mode == "named" and _bio != "" and _partner != _bio %}{% if _secretForPartner %}{% set _line = _line + " and believes it is his" %}{% else %}{% set _line = _line + ", and knows " + _bio + " is the father" %}{% endif %}{% endif %}
+{% set _who = append(_who, _line + ".") %}
+{% else %}
+{% set _who = append(_who, "Her partner " + _partner + " does not know yet; unless she tells him, he will find out once it shows.") %}
+{% endif %}
+{% endif %}
+{% if _mode == "named" and _bio != "" and _bio != _partner and _secretForBio %}{% set _who = append(_who, _bio + " has not been told he is the father.") %}{% endif %}
+{% if not _staged %}
 ## {{ _n }}'s pregnancy
 {{ _n }} is pregnant.
 {% if _bio != "" and _mode == "named" %}The father is {{ _bio }}.
 {% elif _bio != "" and _mode == "suspected" %}Counting back, it would have begun around the time she lay with {{ _bio }}; if there were other men around then, she cannot be certain.
 {% else %}Who the father is, she can only work out from whom she lay with, and when.
 {% endif %}
-{% if _partner != "" %}
-{% set _partnerKnows = not _hiddenEarly %}
-{% if _staged %}{% set _partnerKnows = _shows or (not _hiddenEarly and _st.pregPartnerLearns == "knows") %}{% endif %}
-{% if _partnerKnows %}Her partner {{ _partner }} knows she is with child{% if _mode != "unnamed" and _bio != "" and _partner != _bio %}{% if _secretForPartner %}{{ " and believes it is his" }}{% else %}{{ ", and knows " + _bio + " is the father" }}{% endif %}{% endif %}.
-{% else %}Her partner {{ _partner }} does not know yet; unless she tells him, he will find out once it shows.
-{% endif %}
-{% endif %}
-{% if _mode == "named" and _bio != "" and _bio != _partner and _secretForBio %}{{ _bio }} has not been told he is the father.
+{% for _w in _who %}{{ _w }}
+{% endfor %}
+{% elif length(_who) > 0 %}
+## Who knows of {{ _n }}'s pregnancy
+{% for _w in _who %}{{ _w }}
+{% endfor %}
 {% endif %}
 {% endif %}
 {% endif %}

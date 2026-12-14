@@ -164,6 +164,8 @@ namespace Integration
             s.cumSight = ConfigBool("dedCum.requireSight", true);
             s.cumBlockCommenterScene = ConfigBool("dedCum.blockCommenterInScene", true);
             s.cumBlockMarkedScene = ConfigBool("dedCum.blockMarkedInScene", true);
+            const auto cue = ConfigWord("dedCum.ambientCue", "latest only");
+            s.cumAmbientCue = cue.find("hidden") != std::string::npos ? "hidden" : cue.find("ded") != std::string::npos ? "ded" : "latest";
             s.loadNotice = ConfigBool("general.loadNotice", true);
             s.pregSignsAt = ConfigInt("pregnancy.signsAt", 6, 0, 100);
             s.pregSuspectAt = std::max(s.pregSignsAt, ConfigInt("pregnancy.suspectAt", 15, 0, 100));
@@ -205,6 +207,7 @@ namespace
             { "cumSight", s.cumSight },
             { "cumBlockCommenterScene", s.cumBlockCommenterScene },
             { "cumBlockMarkedScene", s.cumBlockMarkedScene },
+            { "cumAmbientCue", s.cumAmbientCue },
             { "loadNotice", s.loadNotice },
             { "pregSignsAt", s.pregSignsAt },
             { "pregSuspectAt", s.pregSuspectAt },
@@ -275,7 +278,10 @@ namespace
             "Stand-in from SNOStimDeD while OStimNet is not installed: no active scenes", R"({"scenes":[]})");
         const bool b = RegisterStandIn("ostimnet_actor_scene",
             "Stand-in from SNOStimDeD while OStimNet is not installed: never in a scene", R"({"scene":null})");
-        return a || b;
+        // SNX:OSTIMNET-OCUM-BIO: our 0175 asks ocum_description whether OStimNet already lists the cum.
+        const bool c = RegisterStandIn("ocum_description",
+            "Stand-in from SNOStimDeD while OStimNet is not installed: no OCum description", "");
+        return a || b || c;
     }
 
     // ------------------------------------------------------------------------------------------------ DeD's MCM toggles
@@ -398,6 +404,34 @@ namespace
         return s;
     }
 
+    // SNX:DED-AMBIENT-CUE: DeD registers its sdb_cum_ambient cue with RegisterEvent and no schema, every minute while
+    // anyone is marked, so it piles up in event history. Owning the type's schema decides how it is kept:
+    // latest = not stored, shown in the scene context for 55 s (just under DeD's 60 s cadence), so only the newest cue
+    // is ever in a prompt; hidden = not stored and not shown (the sight-gated bio facts carry it); ded = stored, as DeD.
+    std::string g_ambientApplied;   // game thread
+
+    void ApplyDedAmbientCue()
+    {
+        if (!Snapshot().dedCum || !PublicRegisterEventSchema) {
+            return;
+        }
+        const auto mode = CurrentSettings().cumAmbientCue;
+        if (mode == g_ambientApplied || (mode == "ded" && g_ambientApplied.empty())) {
+            return;   // already in place, or DeD's own default was never replaced
+        }
+        const char* flags = mode == "hidden" ? R"json({"ephemeral":true,"shortLived":false})json" :
+                            mode == "latest" ? R"json({"ephemeral":true,"shortLived":true,"ttlMs":55000})json" :
+                                               R"json({"ephemeral":false,"shortLived":true})json";
+        const bool ok = PublicRegisterEventSchema("sdb_cum_ambient", "DeD: ambient cum cue",
+            "Nearby characters notice that someone is covered in cum (Delectatio et Dominium; kept as set in SNOStimDeD)",
+            R"json([{"name":"data","type":0,"required":true,"description":"What nearby characters notice"}])json",
+            R"json({"recent_events":"{{data}}","raw":"{{data}}","compact":"{{data}}","verbose":"{{data}}"})json", flags);
+        logger::info("DeD ambient cue: {} ({})", mode, ok ? "applied" : "refused by SkyrimNet");
+        if (ok) {
+            g_ambientApplied = mode;
+        }
+    }
+
     // Papyrus answers the toggle reads and DeD registers its decorators a little after the load; report after that.
     void ReportSoon(bool a_notice)
     {
@@ -518,13 +552,14 @@ namespace Integration
         // by the first load it never will, so cover the names the prompts call.
         const auto d = Snapshot();
         if (d.ostimnetDll && !d.ostimnetStandIns &&
-            (!HasDecorator("ostimnet_active_scenes") || !HasDecorator("ostimnet_actor_scene"))) {
+            (!HasDecorator("ostimnet_active_scenes") || !HasDecorator("ostimnet_actor_scene") || !HasDecorator("ocum_description"))) {
             logger::warn("OStimNet.dll is loaded but its scene decorators are missing: registering stand-ins");
             if (RegisterOStimNetStandIns()) {
                 std::scoped_lock lock(g_detLock);
                 g_det.ostimnetStandIns = true;
             }
         }
+        ApplyDedAmbientCue();
         ReadDedToggles();
         ReportSoon(true);
     }

@@ -1,15 +1,8 @@
-SNSextras 1.1.0. One MO2 mod: SkyrimNet plugins plus a small SKSE DLL (C++ only, no Papyrus scripts). Needs only SkyrimNet 1.4.2 or later; OStimNet, Delectatio et Dominium, Fertility Mode Reloaded, SeverActions and M.A.R.A.S are detected on their own.
+SNSextras 1.1.1: no duplicated or orphaned lines in prompts.
 
-**New: natural pregnancy awareness (SNSextras Natural Pregnancy, needs Fertility Mode Reloaded)**
-- A pregnant NPC no longer knows the moment FMR records a conception. First nothing, then signs she cannot explain, then a private suspicion, then certainty, then a rounding belly, the child moving and late pregnancy, each as a share of FMR's own pregnancy length.
-- Paternity: not named, the man she lay with around then (default), or named outright.
-- Others notice once it shows; her partner and the father once it shows or once she is sure (setting).
-- A private thought, only hers, when she starts to wonder and when she is sure.
-- Replaces SeverActions' fertility bio and M.A.R.A.S's pregnancy relations text, and holds back M.A.R.A.S's conception-time announcement (it renders as nothing in anyone's history or memories).
-- Nine new settings under Settings > Plugins > SNOStimDeD. Turn the SNSextras Natural Pregnancy plugin off on SkyrimNet's Installed Plugins page to get SeverActions' and M.A.R.A.S's own text back.
+- **M.A.R.A.S's "relationship, family, pregnancy, and infidelity sections below supersede..." note** appeared once per character whenever M.A.R.A.S had any data on them, even with no section after it (seen for both the NPC and the player). SNSextras Natural Pregnancy now replaces M.A.R.A.S's relations entry point (0602) and prints the note only above sections that actually follow.
+- **Pregnancy stated twice:** for a pregnancy Fertility Mode tracks, the woman's condition and paternity now come only from the character bio; the M.A.R.A.S relations text adds just who knows of it ("## Who knows of X's pregnancy"), and nothing for other characters' view. In the default "suspected" paternity mode, the partner line no longer states the true father.
+- **DeD's ambient cue piling up:** DeD posts "nearby characters notice that ... is covered in cum" every minute and each copy stayed in the event history. New setting "DeD's ambient cue in prompts": latest only (default; the newest cue in the scene context, never stored), hidden, or as DeD.
+- **Cum locations listed twice:** where OStimNet's "### Cum covering" (OCum) already lists them, DeD's Your Body facts no longer repeat them.
 
-**Also**
-- The settings plugin is now titled SNSextras; the load notice adds a line about Fertility Mode when it is installed.
-- `compat/` tracks every point where SNSextras depends on another mod, with a check script for new upstream releases; `tests/prompts/` renders every prompt in many situations.
-
-**Install:** update over 1.0.0. Keep SNSextras above DeD Cum, and SNSextras Natural Pregnancy above SeverActions and M.A.R.A.S, in SkyrimNet's plugin order.
+Update over 1.1.0. The ambient-cue setting applies at the next save load.

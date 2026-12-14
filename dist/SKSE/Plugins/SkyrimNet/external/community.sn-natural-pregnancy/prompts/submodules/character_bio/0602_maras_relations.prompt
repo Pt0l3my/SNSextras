@@ -1,0 +1,15 @@
+{% set _split = render_mode == "full" and default(stable_split, false) %}
+{% set _profile = render_mode == "stable" or render_mode == "thoughts" or render_mode == "transform" or (render_mode == "full" and not _split) %}
+{% if (_profile or render_mode == "dialogue_target" or render_mode == "ttm_relations") and not decnpc(actorUUID).isVirtual %}
+{# SNSextras: replaces M.A.R.A.S's relations entry point of the same path (keep SNSextras Natural Pregnancy above
+   M.A.R.A.S). M.A.R.A.S prints its "these sections below supersede..." note whenever it has any data on a character,
+   even when no section follows (for example a pregnancy that is not yet known, or a dialogue target with nothing to
+   show), which leaves an orphaned note in every such prompt. Here the relations are rendered first and the note is
+   printed only above sections that actually follow.
+   Upstream: SNX:MARAS-REL-PARENT SNX:SN-CHARBIO-RULES SNX:SN-TEMPLATE-FUNCS (see compat/upstream.json) #}
+{% set _rel = render_subcomponent("maras_relations", render_mode) %}
+{% if length(trim(_rel, " \n\r\t")) > 0 %}
+Note: The relationship and family details below for {{ decnpc(actorUUID).name }} are current and take precedence over anything above that conflicts with them.
+{{ _rel }}
+{% endif %}
+{% endif %}

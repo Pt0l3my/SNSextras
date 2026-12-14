@@ -54,6 +54,7 @@ SkyrimNet dashboard, **Settings > Plugins > SNOStimDeD**:
 | Only NPCs who can see the marked person | on | Line of sight between the NPC and the marked person. |
 | Not while the commenting NPC is in a scene | on | An NPC in an OStim scene gets no cum facts about others. |
 | Not while the marked person is in a scene | on | Nobody comments on someone mid-scene. |
+| DeD's ambient cue in prompts | latest only | DeD repeats its "nearby characters notice..." cue every minute. `latest only` keeps only the newest one in the scene context; `hidden` drops it; `as DeD` stores every copy. |
 | First signs she cannot explain | 6% | Share of FMR's pregnancy length. Before it, nothing at all. |
 | She starts to wonder | 15% | A private suspicion. |
 | She is sure | 30% | Paternity is shown as set below. |
@@ -90,6 +91,11 @@ settings place the stages on that scale.
 When a woman who is nearby reaches "she wonders" or "she is sure", the DLL registers a private `snod_pregnancy` event,
 perceived by her alone. Two triggers turn it into a thought only she has.
 
+For a pregnancy FMR tracks, the woman's condition and paternity are stated once, in the character bio (the SeverActions
+path); the M.A.R.A.S relations text then adds only who knows of it. M.A.R.A.S's "sections below supersede..." note
+(its `0602_maras_relations.prompt`, also replaced) is printed only when a relations section follows: M.A.R.A.S prints it
+whenever it has any data on a character, which left orphaned notes in prompts.
+
 M.A.R.A.S re-registers its `ttm_event` event format on every load. Shortly after each load the DLL registers it again,
 with the same fields and a format that renders the conception announcement as nothing, in scene context, event
 history and memories.
@@ -109,11 +115,16 @@ The plugin replaces these files of DeD's cum module (`regalrascal.cum`):
 - `triggers/sdb_cum_ambient_narr.yaml`, the Follow-up Prompt narration. It names only the NPCs who qualify. When
   nobody does, the narration is empty, so no cum line reaches anyone.
 - `prompts/submodules/user_final_instructions/0520_ded_cum_disposition.prompt`, the witness reaction instruction.
-- `prompts/submodules/character_bio/0175_ded_cum.prompt`. Only its Who Is Nearby part changes; a character's own
-  Your Body facts are kept as DeD wrote them.
+- `prompts/submodules/character_bio/0175_ded_cum.prompt`. Its Who Is Nearby part follows the sight and scene
+  settings; a character's own Your Body facts are kept as DeD wrote them, minus the locations OStimNet already lists.
 
-Limits: DeD also sends a plain "Nearby characters notice ..." event every minute to everyone nearby; that one is not
-covered. The bio check looks at the marked person DeD picks (the nearest one in the cell).
+DeD also posts a plain "nearby characters notice ..." cue every minute while anyone is marked, without an event
+schema, so every copy used to stay in the event history. The DLL owns that cue's schema: by default only the newest
+cue is shown, in the scene context, and never stored (setting `DeD's ambient cue in prompts`). Where OStimNet's own
+OCum section ("### Cum covering") already lists where the cum is, the replaced 0175 no longer lists it a second time.
+
+Limits: the ambient cue, when shown, still reaches everyone nearby, sight or not; set it to `hidden` to rely on the
+sight-gated bio facts alone. The bio check looks at the marked person DeD picks (the nearest one in the cell).
 
 ## Maintenance
 

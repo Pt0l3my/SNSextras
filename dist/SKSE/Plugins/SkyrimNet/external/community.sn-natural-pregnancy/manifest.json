@@ -3,11 +3,15 @@
   "type": "bundle",
   "title": "SNSextras Natural Pregnancy",
   "tagline": "NPCs find out they are pregnant the way people do: unexplained signs first, then a suspicion, then certainty.",
-  "description": "Part of SNSextras; its SKSE plugin (SNOStimDeD.dll) reads Fertility Mode Reloaded directly.\n\n- **Her own view:** nothing at first, then signs she cannot explain (late bleeding, tiredness, tender breasts, queasiness), then a private suspicion, then certainty, then a rounding belly, the child moving, and late pregnancy. Each step is a share of FMR's own pregnancy length (Settings > Plugins > SNOStimDeD).\n- **Paternity:** not named, named as the man she lay with around then (default), or named outright.\n- **Everyone else:** notices once it shows. Her partner and the father learn it once it shows, or once she is sure (setting).\n- **Private moments:** a thought only she has when she starts to wonder, and when she is sure.\n- **SeverActions and M.A.R.A.S:** replaces SeverActions' fertility bio and M.A.R.A.S's pregnancy relations text with this timing, and holds back M.A.R.A.S's conception-time announcement.\n\nNeeds Fertility Mode Reloaded to stage anything; SeverActions and M.A.R.A.S are optional. Keep this plugin above SeverActions and M.A.R.A.S in the plugin order. Turn it off here to get their own pregnancy text back.",
+  "description": "Part of SNSextras; its SKSE plugin (SNOStimDeD.dll) reads Fertility Mode Reloaded directly.\n\n- **Her own view:** nothing at first, then signs she cannot explain (late bleeding, tiredness, tender breasts, queasiness), then a private suspicion, then certainty, then a rounding belly, the child moving, and late pregnancy. Each step is a share of FMR's own pregnancy length (Settings > Plugins > SNOStimDeD).\n- **Paternity:** not named, named as the man she lay with around then (default), or named outright.\n- **Everyone else:** notices once it shows. Her partner and the father learn it once it shows, or once she is sure (setting).\n- **Private moments:** a thought only she has when she starts to wonder, and when she is sure.\n- **SeverActions and M.A.R.A.S:** replaces SeverActions' fertility bio and M.A.R.A.S's pregnancy relations text with this timing, holds back M.A.R.A.S's conception-time announcement, and prints M.A.R.A.S's 'sections below' note only when sections follow.\n\nNeeds Fertility Mode Reloaded to stage anything; SeverActions and M.A.R.A.S are optional. Keep this plugin above SeverActions and M.A.R.A.S in the plugin order. Turn it off here to get their own pregnancy text back.",
   "author": "community",
-  "tags": ["character_bio", "immersion", "fertility"],
+  "tags": [
+    "character_bio",
+    "immersion",
+    "fertility"
+  ],
   "nsfw": false,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "min_skyrimnet_version": "0.25.0",
   "mods": [
     {

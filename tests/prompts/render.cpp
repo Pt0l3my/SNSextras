@@ -43,7 +43,7 @@ int main(int argc, char** argv) {
         return s.substr(b, s.find_last_not_of(c) - b + 1); });
     env.add_callback("decnpc", 1, [&](inja::Arguments& a) -> json {
         auto k = key(*a.at(0)); if (!actors.contains(k)) return nullptr;
-        return json{{"name", actors[k]["name"]}, {"UUID", std::stoll(k)}}; });
+        return json{{"name", actors[k]["name"]}, {"UUID", std::stoll(k)}, {"isVirtual", false}}; });
     env.add_callback("papyrus_util", [&](inja::Arguments& a) -> json {
         const auto fn = a.at(0)->get<std::string>(); const auto k = key(*a.at(1)); const auto kk = a.at(2)->get<std::string>();
         if (fn == "GetStringList") {
@@ -83,6 +83,12 @@ int main(int argc, char** argv) {
         const auto k = key(*a.at(0));
         if (w.contains("preg") && w["preg"].contains(k)) { json r = w["preg"][k]; r["tracked"] = true; r["fmr"] = true; return r; }
         return json{{"fmr", true}, {"tracked", false}, {"pregnant", false}, {"stage", "none"}, {"shows", false}, {"recovery", false}, {"cycle", ""}}; });
+    env.add_callback("ocum_description", 1, [&](inja::Arguments& a) -> json {
+        const auto k = key(*a.at(0));
+        return w.contains("ocum") && w["ocum"].contains(k) ? w["ocum"][k] : json(""); });
+    env.add_callback("render_subcomponent", 2, [&](inja::Arguments& a) -> json {
+        const auto n = a.at(0)->get<std::string>();
+        return w.contains("subcomp") && w["subcomp"].contains(n) ? w["subcomp"][n] : json(""); });
     env.add_callback("ttm_is_registered", 1, [&](inja::Arguments& a) -> json {
         return w.contains("maras") && w["maras"].contains(key(*a.at(0))); });
     env.add_callback("ttm_npc_relationship_profile", 1, [&](inja::Arguments& a) -> json {

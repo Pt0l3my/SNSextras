@@ -93,6 +93,9 @@ check('0175: wearer in scene', B175, world(vars=BIO, ded_cum=NEAR, actor_extra={
 check('0175: wearer list already cleared', B175, world(vars=BIO, ded_cum=NEAR, los=[[101, 102]]), absent=['Who Is Nearby'])
 check('0175: self facts kept in scene', B175, world(vars=BIO, ded_cum=SELF, actor_extra={'101': {'scene': True}}),
       want=['## Your Body', 'old, faded residue', 'Cum runs down your thighs.'], absent=['Who Is Nearby'])
+check('0175: OCum lists it -> no duplicate locations', B175,
+      world(vars=BIO, ded_cum=SELF, ocum={'101': 'Cum runs down her thighs.'}),
+      want=['## Your Body', 'old, faded residue'], absent=['Cum runs down your thighs.'])
 check('0175: window closed', B175, world(vars=BIO, ded_cum=NEAR, prompt_show={'101': 0}, actor_extra={'102': {'marks': ['face']}}, los=[[101, 102]]), empty=True)
 check('0175: other render mode', B175, world(vars={'actorUUID': 101, 'render_mode': 'short_inline'}, ded_cum=NEAR, actor_extra={'102': {'marks': ['face']}}, los=[[101, 102]]), empty=True)
 check('0175: player is the wearer', B175, world(vars=BIO, ded_cum={'101': dict(NEAR['101'], wearer_name='Dragonborn')}, player_extra={'marks': ['face']}, los=[[101, 20]]),
@@ -233,13 +236,16 @@ def prof(**pk):
 M = lambda **pk: {'101': prof(**pk)}
 pcheck('rel: mother, conceived -> nothing', REL, pworld(vars=FULL, maras=M(), preg={'101': preg('none', progress=0.0)}), empty=True)
 pcheck('rel: mother, suspects -> nothing', REL, pworld(vars=FULL, maras=M(), preg={'101': preg('suspects')}), empty=True)
-pcheck('rel: mother, knows', REL, pworld(vars=FULL, maras=M(), preg={'101': preg('knows')}),
-      want=['is pregnant.', 'lay with Dragonborn'])
+pcheck('rel: mother, knows, no partner -> nothing (0250 says it)', REL, pworld(vars=FULL, maras=M(), preg={'101': preg('knows')}), empty=True)
 pcheck('rel: mother knows, partner not told', REL,
       pworld(vars=FULL, maras=M(mother_partner={'name': 'Savos Aren', 'uuid': 102}, is_secret_for_partner=True), preg={'101': preg('knows')}),
-      want=['Her partner Savos Aren does not know yet'])
-pcheck('rel: mother shows, partner knows and believes it is his', REL,
+      want=['## Who knows of Mirabelle Ervine', 'Her partner Savos Aren does not know yet'], absent=['is pregnant.', 'lay with'])
+pcheck('rel: mother shows, partner knows (suspected: no certainty)', REL,
       pworld(vars=FULL, maras=M(mother_partner={'name': 'Savos Aren', 'uuid': 102}, is_secret_for_partner=True), preg={'101': preg('knows', shows=True)}),
+      want=['Her partner Savos Aren knows she is with child.'], absent=['believes it is his', 'is the father'])
+pcheck('rel: named, partner believes it is his', REL,
+      pworld(vars=FULL, settings={'pregPaternity': 'named'}, maras=M(mother_partner={'name': 'Savos Aren', 'uuid': 102}, is_secret_for_partner=True),
+             preg={'101': preg('knows', shows=True)}),
       want=['Her partner Savos Aren knows she is with child and believes it is his.'])
 pcheck('rel: partner learns when she knows (setting)', REL,
       pworld(vars=FULL, settings={'pregPartnerLearns': 'knows'}, maras=M(mother_partner={'name': 'Savos Aren', 'uuid': 102}), preg={'101': preg('knows')}),
@@ -249,7 +255,8 @@ pcheck('rel: unnamed hides who', REL,
             preg={'101': preg('knows', shows=True)}),
       want=['Her partner Savos Aren knows she is with child.'], absent=['Dragonborn', 'believes it is his'])
 pcheck('rel: others, not showing -> nothing', REL, pworld(vars=OTHER, maras=M(), preg={'101': preg('knows')}), empty=True)
-pcheck('rel: others, showing', REL, pworld(vars=OTHER, maras=M(), preg={'101': preg('knows', shows=True)}), want=['visibly pregnant'])
+pcheck('rel: others, showing, tracked -> nothing (0250 says it)', REL, pworld(vars=OTHER, maras=M(), preg={'101': preg('knows', shows=True)}), empty=True)
+pcheck('rel: others, untracked', REL, pworld(vars=OTHER, maras=M()), want=['visibly pregnant'])
 pcheck('rel: untracked keeps MARAS timing', REL, pworld(vars=FULL, maras=M()), want=['is pregnant.', 'The father is Dragonborn.'])
 pcheck('rel: untracked, others see unless hidden', REL, pworld(vars=OTHER, maras=M(is_pregnancy_secret_for_partner=True)), empty=True)
 
@@ -277,6 +284,30 @@ pcheck('father: untracked keeps MARAS', REL, pworld(vars=SAVOS, maras=expecting(
 pcheck('announce: held (default)', ANN, pworld(vars={'originator': 'Mirabelle Ervine'}), empty=True)
 pcheck('announce: setting off', ANN, pworld(vars={'originator': 'Mirabelle Ervine'}, settings={'pregHoldMarasAnnouncement': False}), want=['Have Mirabelle Ervine react to finding out she is pregnant'])
 
+
+# ---------------- no fact twice: 0250 and 0010 for the same woman ----------------
+def lines_of(tpl, w):
+    rc, out = prender(tpl, w, False)
+    assert rc == 0, out
+    return {l.strip() for l in out.split('\n') if len(l.strip()) > 12}
+for label, w in (
+    ('knows + partner', pworld(vars=FULL, maras=M(mother_partner={'name': 'Savos Aren', 'uuid': 102}), preg={'101': preg('knows', shows=True)})),
+    ('knows, named', pworld(vars=FULL, settings={'pregPaternity': 'named'}, maras=M(), preg={'101': preg('knows')})),
+    ('others, showing', pworld(vars=OTHER, maras=M(), preg={'101': preg('knows', shows=True, heavy=True)})),
+):
+    dup = lines_of(BIO, w) & lines_of(REL, w)
+    if dup:
+        failed += 1; print(f'FAIL no duplicates: {label}: {dup}')
+    else:
+        passed += 1
+
+# ---------------- MARAS 0602 replacement: the note only above real sections ----------------
+P602 = L + '/prompts/submodules/character_bio/0602_maras_relations.prompt'
+pcheck('0602: nothing to show -> no note', P602, pworld(vars=FULL, subcomp={'maras_relations': '\n   \n  '}), empty=True)
+pcheck('0602: others, nothing -> no note', P602, pworld(vars=OTHER, subcomp={'maras_relations': ''}), empty=True)
+pcheck('0602: sections -> note above them', P602, pworld(vars=FULL, subcomp={'maras_relations': '## Who knows of X\nHer partner knows.'}),
+       want=['Note: The relationship and family details below for Mirabelle Ervine', '## Who knows of X'])
+pcheck('0602: stable_split full -> nothing', P602, pworld(vars=dict(FULL, stable_split=True), subcomp={'maras_relations': 'x'}), empty=True)
 
 print(f'{passed} passed, {failed} failed')
 sys.exit(1 if failed else 0)

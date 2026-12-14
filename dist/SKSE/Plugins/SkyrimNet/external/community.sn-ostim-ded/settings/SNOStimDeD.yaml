@@ -39,6 +39,16 @@ schema:
       description: "Nobody comments on someone's cum while that person is in an OStim scene; OStimNet's own onlooker reactions cover the scene itself."
       defaultValue: true
       category: "DeD cum comments"
+    - name: "DeD's ambient cue in prompts"
+      path: "dedCum.ambientCue"
+      type: "select"
+      description: "DeD posts 'nearby characters notice that ... is covered in cum' every minute while anyone is marked, and each one stays in the event history, so prompts fill up with copies. latest only: the newest cue is shown in the scene context for under a minute, never stored. hidden: never shown; the sight-gated bio facts carry it. as DeD: stored every time, as DeD does. Takes effect at the next save load."
+      defaultValue: "latest only"
+      options:
+        - latest only
+        - hidden
+        - as DeD
+      category: "DeD cum comments"
 
     # Natural pregnancy (needs Fertility Mode Reloaded; turn the whole part off by turning off the
     # "SNSextras Natural Pregnancy" plugin on SkyrimNet's Installed Plugins page)

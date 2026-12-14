@@ -6,8 +6,9 @@
    an OStimNet scene (dedCum.blockCommenterInScene); the marked person DeD names, found among the player and the
    nearby NPCs by name and still carrying DeD's per-actor DeD_Cum_Locations list, must not be in one either
    (dedCum.blockMarkedInScene) and must be in the character's line of sight (dedCum.requireSight). With all three
-   settings off, DeD's behaviour is unchanged.
-   Upstream: SNX:DED-CUM-BIO-0175 SNX:DED-CUM-DATA SNX:SN-CHARBIO-RULES SNX:SN-TEMPLATE-FUNCS SNX:OSTIMNET-SCENES (see compat/upstream.json) #}
+   settings off, DeD's behaviour is unchanged. Your Body lists where the cum is only when OStimNet's own OCum section
+   ("### Cum covering", from ocum_description) does not already list it for this character, so the facts appear once.
+   Upstream: SNX:OSTIMNET-OCUM-BIO SNX:DED-CUM-BIO-0175 SNX:DED-CUM-DATA SNX:SN-CHARBIO-RULES SNX:SN-TEMPLATE-FUNCS SNX:OSTIMNET-SCENES (see compat/upstream.json) #}
 {% if actorUUID and actorUUID != 0 %}
 {% set cum = get_ded_cum(actorUUID) %}
 {% if cum and cum.present %}
@@ -28,7 +29,8 @@ You have dried cum on you from a recent sexual encounter.
 {% else %}
 An old, faded residue from a past sexual encounter clings to you.
 {% endif %}
-{% if existsIn(cum, "locations") and isArray(cum.locations) %}
+{% set _oc = ocum_description(actorUUID) %}
+{% if not (isString(_oc) and length(_oc) > 0) and existsIn(cum, "locations") and isArray(cum.locations) %}
 {% for loc in cum.locations %}
 {% if loc == "belly" %}
 Your belly is smeared with cum.

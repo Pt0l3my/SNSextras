@@ -14,6 +14,7 @@ namespace Integration
         bool cumSight = true;                 // dedCum.requireSight
         bool cumBlockCommenterScene = true;   // dedCum.blockCommenterInScene
         bool cumBlockMarkedScene = true;      // dedCum.blockMarkedInScene
+        std::string cumAmbientCue = "latest";      // dedCum.ambientCue: latest | ded | hidden
         // Natural pregnancy (thresholds are % of FMR's pregnancy length)
         int pregSignsAt = 6;                  // pregnancy.signsAt: first signs she cannot explain
         int pregSuspectAt = 15;               // pregnancy.suspectAt: she wonders

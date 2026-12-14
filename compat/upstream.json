@@ -195,7 +195,29 @@
             "ostimnet_actor_scene",
             "mainActorNames",
             "secondaryActorNames",
-            "isSexual"
+            "isSexual",
+            "ocum_description"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "OSTIMNET-OCUM-BIO",
+      "upstream": "ostimnet",
+      "kind": "extends",
+      "summary": "OStimNet's OCum character_bio section; our 0175 skips DeD's cum locations when ocum_description already lists them",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/external/tetherball88.ostimnet/prompts/submodules/character_bio/0401_tton_ocum_details.prompt",
+          "sha256": "0e7edcd8ce843b5bb9bb289b689788668cef1951300510122d2fe10a8cbbf741"
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/external/tetherball88.ostimnet/prompts/submodules/character_bio/0401_tton_ocum_details.prompt",
+          "symbols": [
+            "ocum_description(actorUUID)",
+            "### Cum covering"
           ]
         }
       ]
@@ -257,6 +279,23 @@
             "freshness_s",
             "sdb_cum_ambient_narr",
             "Function _ClearActor"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DED-AMBIENT-CUE",
+      "upstream": "ded",
+      "kind": "reads",
+      "summary": "DeD's sdb_cum_ambient cue, registered without a schema; the DLL owns its schema (latest only / hidden / as DeD)",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/Scripts/Source/SNBaka_CumDetectionModule.psc",
+          "symbols": [
+            "_Emit(\"sdb_cum_ambient\", desc",
+            "Function _AmbientDesc",
+            "SkyrimNetApi.RegisterEvent(asType, asDesc"
           ]
         }
       ]
@@ -385,8 +424,8 @@
     {
       "label": "MARAS-REL-PARENT",
       "upstream": "maras",
-      "kind": "extends",
-      "summary": "MARAS's character_bio 0602 renders the maras_relations submodule our 0010 lives in",
+      "kind": "override",
+      "summary": "we replace MARAS's character_bio 0602 (same path) so its precedence note only prints above sections that follow",
       "checks": [
         {
           "type": "sha256",
