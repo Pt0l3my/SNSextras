@@ -8,7 +8,7 @@ if(NOT DEFINED VCPKG_TARGET_TRIPLET)
     set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
 endif()
 
-project(SNSextras VERSION 1.3.0 LANGUAGES CXX)
+project(SNSextras VERSION 1.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,7 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.rc.in ${CMAKE_CURRENT_B
 add_library(${PROJECT_NAME} SHARED
     src/main.cpp
     src/Config.cpp
+    src/ConsoleScripts.cpp
     src/Versions.cpp
     src/Integration.cpp
     src/Fertility.cpp

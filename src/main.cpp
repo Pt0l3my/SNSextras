@@ -1,4 +1,5 @@
 #include "Config.h"
+#include "ConsoleScripts.h"
 #include "Fertility.h"
 #include "Integration.h"
 #include "Names.h"
@@ -21,6 +22,7 @@ namespace
         switch (a_msg->type) {
         case SKSE::MessagingInterface::kDataLoaded:
             Config::Load();
+            ConsoleScripts::Load();
             Names::OnDataLoaded();
             Integration::OnDataLoaded();
             Page::Init();

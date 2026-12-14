@@ -6,7 +6,8 @@
 // two hosts SkyrimNet itself uses). Opened by the hotkey or the switch on SkyrimNet's Settings > Plugins > SNSextras
 // page; closed by Escape or its close button.
 //
-//   page -> window.snsx("<command>\x1f<payload>")   ready | save | close | log
+//   page -> window.snsx("<command>\x1f<payload>")   ready | save | close | log |
+//                                                    scriptSave | scriptDelete | scriptMove | scriptRun (Console Script Editor)
 //   plugin -> window.snsxState(json)                  everything the page shows (see Integration::PageState)
 //             window.snsxPing()                       asks a page that has just loaded to say "ready"
 

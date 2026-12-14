@@ -4,6 +4,7 @@
 #include "PublicAPI.h"
 
 #include "Config.h"
+#include "ConsoleScripts.h"
 #include "Fertility.h"
 #include "Names.h"
 #include "Page.h"
@@ -588,6 +589,8 @@ namespace Integration
         j["mods"] = ModList(d);
         j["warnings"] = Warnings(d);
         j["hotkey"] = Config::SnHotkey();
+        j["scripts"] = ConsoleScripts::All();
+        j["scriptRun"] = ConsoleScripts::LastRun();
         return j;
     }
 

@@ -180,6 +180,64 @@
   td .notes div + div { margin-top: calc(2px * var(--s)); }
   .yes { color: var(--ok); }
   .no { color: var(--faint); }
+
+  /* buttons */
+  .btn { font: inherit; font-size: calc(14px * var(--s)); color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+         border-radius: var(--radius); padding: calc(6px * var(--s)) calc(12px * var(--s)); cursor: pointer; }
+  .btn:hover { border-color: #4a515d; }
+  .btn.primary { background: rgba(217, 165, 74, 0.16); border-color: rgba(217, 165, 74, 0.6); color: #f3d9a4; }
+  .btn.danger { color: var(--bad); }
+  .btn.danger.armed { background: rgba(201, 116, 107, 0.18); border-color: var(--bad); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* console scripts */
+  .script-bar { display: flex; flex-wrap: wrap; gap: calc(8px * var(--s)); padding: calc(14px * var(--s)) calc(16px * var(--s)); align-items: center; }
+  .sbtn { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel-2); }
+  .sbtn.editing { border-color: var(--accent); }
+  .sbtn button { font: inherit; font-size: calc(14px * var(--s)); background: none; border: 0; color: var(--text); cursor: pointer;
+                 padding: calc(7px * var(--s)) calc(12px * var(--s)); }
+  .sbtn .run::before { content: "\25B6"; color: var(--ok); font-size: 0.75em; margin-right: calc(7px * var(--s)); }
+  .sbtn .run:hover { background: rgba(127, 179, 138, 0.12); }
+  .sbtn .edit { border-left: 1px solid var(--line); color: var(--muted); padding-left: calc(9px * var(--s)); padding-right: calc(9px * var(--s)); }
+  .sbtn .edit:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+  .empty { color: var(--faint); font-size: calc(13px * var(--s)); }
+  #runStatus { min-height: calc(20px * var(--s)); color: var(--ok); font-size: calc(13px * var(--s)); padding: calc(6px * var(--s)) calc(2px * var(--s)); }
+
+  .editor { margin-top: calc(6px * var(--s)); overflow: hidden; border-color: #2d2d2d; }
+  .ed-head { display: flex; gap: calc(8px * var(--s)); align-items: center; padding: calc(10px * var(--s)) calc(12px * var(--s));
+             background: #252526; border-bottom: 1px solid #2d2d2d; }
+  .ed-head input { flex: 1; min-width: 0; font: inherit; font-size: calc(15px * var(--s)); color: var(--text); background: #1e1e1e;
+                   border: 1px solid #3c3c3c; border-radius: calc(4px * var(--s)); padding: calc(6px * var(--s)) calc(10px * var(--s)); outline: none; }
+  .ed-head input:focus { border-color: #007fd4; }
+  .dirty { color: var(--accent); font-size: calc(12px * var(--s)); white-space: nowrap; }
+
+  /* the code view: VS Code Dark+ colours */
+  .code { --lh: calc(21px * var(--s)); display: grid; grid-template-columns: auto 1fr; height: calc(330px * var(--s)); background: #1e1e1e;
+          font: calc(14px * var(--s)) / var(--lh) Consolas, "Cascadia Mono", "Courier New", monospace; }
+  .gutter { overflow: hidden; text-align: right; color: #6e7681; padding: calc(8px * var(--s)) calc(12px * var(--s)) calc(8px * var(--s)) calc(16px * var(--s));
+            min-width: calc(48px * var(--s)); user-select: none; }
+  .gutter div { height: var(--lh); }
+  .gutter .cur { color: #c6c6c6; }
+  .codewrap { position: relative; overflow: hidden; }
+  .codewrap pre, .codewrap textarea { position: absolute; inset: 0; margin: 0; border: 0; padding: calc(8px * var(--s)) calc(12px * var(--s));
+          font: inherit; letter-spacing: 0; tab-size: 4; white-space: pre; overflow-wrap: normal; }
+  .codewrap pre { color: #d4d4d4; overflow: hidden; pointer-events: none; }
+  .codewrap textarea { resize: none; outline: none; background: transparent; color: transparent; -webkit-text-fill-color: transparent;
+          caret-color: #aeafad; overflow: auto; user-select: text; }
+  .codewrap textarea::selection { background: rgba(38, 79, 120, 0.85); }
+  .curline { position: absolute; left: 0; right: 0; height: var(--lh); border-top: 1px solid #282828; border-bottom: 1px solid #282828;
+             background: rgba(255, 255, 255, 0.025); pointer-events: none; }
+  .t-com { color: #6a9955; }
+  .t-str { color: #ce9178; }
+  .t-num { color: #b5cea8; }
+  .t-fn { color: #dcdcaa; }
+  .t-kw { color: #569cd6; }
+  .t-ref { color: #4ec9b0; }
+  .t-arg { color: #9cdcfe; }
+  .t-pun { color: #d4d4d4; }
+  .ed-foot { display: flex; gap: calc(16px * var(--s)); padding: calc(4px * var(--s)) calc(12px * var(--s)); background: #007acc; color: #fff;
+             font-size: calc(12px * var(--s)); }
+  .ed-foot .spacer { flex: 1; }
   kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: calc(4px * var(--s)); padding: 0 calc(6px * var(--s));
         font: inherit; font-size: calc(13px * var(--s)); background: var(--panel-2); }
   .hint { color: var(--muted); font-size: calc(13px * var(--s)); padding: calc(10px * var(--s)) calc(16px * var(--s)); }
@@ -319,6 +377,34 @@
           shows the game's own name for an NPC who now carries a name-list keyword, it makes NND forget that NPC, and NND names them on the spot.
           Unique NPCs, and NPCs no name list covers (creatures, races without a list), keep their own names: that is how NND works.
         </div></div>
+      </section>
+
+      <section id="tab-scripts">
+        <h2>Console Script Editor</h2>
+        <p class="lead">Each script is a button: pressing it runs its rows in order as console commands, at the console's selected reference if there is one (otherwise use <code>player.</code> and the like). Empty rows and rows starting with <code>;</code>, <code>#</code> or <code>//</code> are skipped. The pencil edits, renames or deletes a script.</p>
+        <div class="card"><div class="script-bar" id="scriptButtons"></div></div>
+        <div id="runStatus"></div>
+        <div class="card editor" id="editor" style="display:none">
+          <div class="ed-head">
+            <input id="edName" maxlength="80" placeholder="Script name" spellcheck="false">
+            <span class="dirty" id="edDirty"></span>
+            <button class="btn" id="edLeft" title="Move this button earlier">&#9664;</button>
+            <button class="btn" id="edRight" title="Move this button later">&#9654;</button>
+            <button class="btn" id="edRun" title="Save, then run">Run</button>
+            <button class="btn primary" id="edSave">Save</button>
+            <button class="btn" id="edClose">Close</button>
+            <button class="btn danger" id="edDelete">Delete</button>
+          </div>
+          <div class="code">
+            <div class="gutter" id="gutter"></div>
+            <div class="codewrap" id="codewrap">
+              <div class="curline" id="curline"></div>
+              <pre id="hl" aria-hidden="true"></pre>
+              <textarea id="code" spellcheck="false" wrap="off" autocomplete="off"></textarea>
+            </div>
+          </div>
+          <div class="ed-foot"><span id="edPos">Ln 1, Col 1</span><span class="spacer"></span><span id="edCount"></span><span>Skyrim console</span></div>
+        </div>
       </section>
 
       <section id="tab-general">
@@ -509,6 +595,186 @@
     });
   }
 
+
+  // ---- console scripts ----------------------------------------------------------------------------------------
+  var draft = null;          // { id, key, name, text, saved: { name, text }, runAfter }
+  var lastRunSerial = -1, runTimer = 0, deleteArmed = 0;
+  var KEYWORDS = { set: 1, to: 1, if: 1, endif: 1, else: 1, elseif: 1, return: 1 };
+
+  function isComment(t) { return /^(;|#|\/\/)/.test(t); }
+  function span(cls, t) { return '<span class="' + cls + '">' + esc(t) + '</span>'; }
+  function hlCommand(tok) {
+    var dot = tok.indexOf('.');
+    if (dot > 0 && dot < tok.length - 1) {
+      return span('t-ref', tok.slice(0, dot)) + span('t-pun', '.') + span(KEYWORDS[tok.slice(dot + 1).toLowerCase()] ? 't-kw' : 't-fn', tok.slice(dot + 1));
+    }
+    return span(KEYWORDS[tok.toLowerCase()] ? 't-kw' : 't-fn', tok);
+  }
+  function hlArg(tok) {
+    if (KEYWORDS[tok.toLowerCase()]) return span('t-kw', tok);
+    if (/^[-+]?\d+(\.\d+)?$/.test(tok) || (/^(0x)?[0-9a-f]{1,8}$/i.test(tok) && /\d/.test(tok))) return span('t-num', tok);
+    if (/^[=<>!+\-*\/(),]+$/.test(tok)) return span('t-pun', tok);
+    var dot = tok.indexOf('.');
+    if (dot > 0 && dot < tok.length - 1) return span('t-ref', tok.slice(0, dot)) + span('t-pun', '.') + span('t-arg', tok.slice(dot + 1));
+    return span('t-arg', tok);
+  }
+  function hlLine(line) {
+    var m = /^(\s*)([\s\S]*)$/.exec(line), lead = m[1], rest = m[2];
+    if (isComment(rest)) return esc(lead) + span('t-com', rest);
+    var out = esc(lead), first = true, re = /("[^"]*"?)|(\s+)|([^\s"]+)/g, t;
+    while ((t = re.exec(rest))) {
+      if (t[1]) { out += span('t-str', t[1]); first = false; }
+      else if (t[2]) out += t[2];
+      else { out += first ? hlCommand(t[3]) : hlArg(t[3]); first = false; }
+    }
+    return out;
+  }
+  function countCommands(lines) {
+    return lines.filter(function (l) { var t = l.trim(); return t && !isComment(t); }).length;
+  }
+
+  function caretLine() {
+    var ta = $('code'), before = ta.value.slice(0, ta.selectionStart);
+    var line = before.split('\n').length;
+    return { line: line, col: before.length - before.lastIndexOf('\n') };
+  }
+  function paintCode() {
+    var ta = $('code'), lines = ta.value.split('\n'), pos = caretLine();
+    $('hl').innerHTML = lines.map(hlLine).join('\n') + '\n';
+    var g = '';
+    for (var i = 1; i <= lines.length; i++) g += '<div' + (i === pos.line ? ' class="cur"' : '') + '>' + i + '</div>';
+    $('gutter').innerHTML = g;
+    syncScroll();
+    $('edPos').textContent = 'Ln ' + pos.line + ', Col ' + pos.col;
+    var n = countCommands(lines);
+    $('edCount').textContent = lines.length + ' row' + (lines.length === 1 ? '' : 's') + ' · ' + n + ' command' + (n === 1 ? '' : 's');
+    if (draft) {
+      draft.text = ta.value;
+      draft.name = $('edName').value;
+      var dirty = !draft.id || draft.text !== draft.saved.text || draft.name !== draft.saved.name;
+      $('edDirty').textContent = dirty ? (draft.id ? 'unsaved changes' : 'new, not saved yet') : '';
+    }
+  }
+  function syncScroll() {
+    var ta = $('code'), lh = parseFloat(getComputedStyle($('code')).lineHeight) || 21;
+    $('hl').scrollTop = ta.scrollTop;
+    $('hl').scrollLeft = ta.scrollLeft;
+    $('gutter').scrollTop = ta.scrollTop;
+    var pad = parseFloat(getComputedStyle(ta).paddingTop) || 0;
+    $('curline').style.top = (pad + (caretLine().line - 1) * lh - ta.scrollTop) + 'px';
+  }
+
+  function openEditor(script) {
+    draft = script ?
+      { id: script.id, key: '', name: script.name, text: (script.lines || []).join('\n'), saved: { name: script.name, text: (script.lines || []).join('\n') } } :
+      { id: '', key: '', name: '', text: '', saved: { name: '', text: '' } };
+    $('editor').style.display = '';
+    $('edName').value = draft.name;
+    $('code').value = draft.text;
+    disarmDelete();
+    paintCode();
+    renderScripts();
+    (script ? $('code') : $('edName')).focus();
+  }
+  function closeEditor() {
+    draft = null;
+    $('editor').style.display = 'none';
+    renderScripts();
+  }
+  function saveDraft(runAfter) {
+    if (!draft) return;
+    paintCode();
+    draft.key = String(Date.now()) + Math.random().toString(16).slice(2);
+    draft.runAfter = !!runAfter;
+    send('scriptSave', JSON.stringify({ id: draft.id, name: draft.name, lines: draft.text.split('\n'), draft: draft.key }));
+  }
+  function disarmDelete() { deleteArmed = 0; $('edDelete').classList.remove('armed'); $('edDelete').textContent = 'Delete'; }
+
+  function renderScripts() {
+    var bar = $('scriptButtons'), list = (state && state.scripts) || [];
+    var html = list.map(function (sc) {
+      var n = countCommands(sc.lines || []);
+      return '<span class="sbtn' + (draft && draft.id === sc.id ? ' editing' : '') + '" data-id="' + esc(sc.id) + '">' +
+        '<button class="run" title="Run ' + n + ' command' + (n === 1 ? '' : 's') + '">' + esc(sc.name) + '</button>' +
+        '<button class="edit" title="Edit">&#9998;</button></span>';
+    }).join('');
+    bar.innerHTML = (html || '<span class="empty">No scripts yet.</span>') + '<button class="btn" id="newScript">+ New script</button>';
+    bar.querySelectorAll('.sbtn').forEach(function (el) {
+      var id = el.getAttribute('data-id');
+      el.querySelector('.run').addEventListener('click', function () { send('scriptRun', JSON.stringify({ id: id })); });
+      el.querySelector('.edit').addEventListener('click', function () {
+        var sc = list.filter(function (x) { return x.id === id; })[0];
+        if (sc) openEditor(sc);
+      });
+    });
+    $('newScript').addEventListener('click', function () { openEditor(null); });
+    if (draft) {
+      $('edLeft').disabled = $('edRight').disabled = !draft.id;
+      $('edDelete').disabled = false;
+    }
+    var run = (state && state.scriptRun) || {};
+    if (lastRunSerial === -1) {
+      lastRunSerial = run.serial || 0;   // a run from before the page loaded is not news
+    } else if (run.serial && run.serial !== lastRunSerial) {
+      {
+        $('runStatus').textContent = 'Ran “' + run.name + '”: ' + run.ran + ' command' + (run.ran === 1 ? '' : 's') +
+          (run.skipped ? ', ' + run.skipped + ' row' + (run.skipped === 1 ? '' : 's') + ' skipped' : '') + '.';
+        clearTimeout(runTimer);
+        runTimer = setTimeout(function () { $('runStatus').textContent = ''; }, 5000);
+      }
+      lastRunSerial = run.serial;
+    }
+  }
+
+  function bindEditor() {
+    var ta = $('code');
+    ['input', 'click', 'keyup', 'select'].forEach(function (ev) { ta.addEventListener(ev, paintCode); });
+    ta.addEventListener('scroll', syncScroll);
+    $('edName').addEventListener('input', paintCode);
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        var a = ta.selectionStart, b = ta.selectionEnd;
+        ta.value = ta.value.slice(0, a) + '    ' + ta.value.slice(b);
+        ta.selectionStart = ta.selectionEnd = a + 4;
+        paintCode();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        saveDraft(false);
+      }
+    });
+    $('edName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ta.focus(); } });
+    $('edSave').addEventListener('click', function () { saveDraft(false); });
+    $('edRun').addEventListener('click', function () { saveDraft(true); });
+    $('edClose').addEventListener('click', closeEditor);
+    $('edLeft').addEventListener('click', function () { if (draft && draft.id) send('scriptMove', JSON.stringify({ id: draft.id, by: -1 })); });
+    $('edRight').addEventListener('click', function () { if (draft && draft.id) send('scriptMove', JSON.stringify({ id: draft.id, by: 1 })); });
+    $('edDelete').addEventListener('click', function () {
+      if (!draft) return;
+      if (!draft.id) { closeEditor(); return; }   // never saved: nothing to delete
+      if (!deleteArmed) {
+        deleteArmed = setTimeout(disarmDelete, 3000);
+        $('edDelete').classList.add('armed');
+        $('edDelete').textContent = 'Click again to delete';
+        return;
+      }
+      clearTimeout(deleteArmed);
+      send('scriptDelete', JSON.stringify({ id: draft.id }));
+      closeEditor();
+    });
+  }
+
+  window.snsxScriptSaved = guarded('snsxScriptSaved', function (arg) {
+    var r = typeof arg === 'string' ? JSON.parse(arg) : arg;
+    if (!draft || !r || r.draft !== draft.key) return;
+    draft.id = r.id;
+    draft.saved = { name: draft.name.trim() || 'Untitled', text: draft.text };
+    if (!draft.name.trim()) { draft.name = 'Untitled'; $('edName').value = draft.name; }
+    paintCode();
+    renderScripts();
+    if (draft.runAfter) { draft.runAfter = false; send('scriptRun', JSON.stringify({ id: draft.id })); }
+  });
+
   // ---- render -------------------------------------------------------------------------------------------------
   var TABS = [
     { id: 'overview', name: 'Overview' },
@@ -516,6 +782,7 @@
     { id: 'dedCum', name: 'DeD cum comments', module: 'dedCum' },
     { id: 'pregnancy', name: 'Natural pregnancy', module: 'pregnancy' },
     { id: 'names', name: 'NPC names', module: 'names' },
+    { id: 'scripts', name: 'Console Script Editor' },
     { id: 'general', name: 'General' }
   ];
   var MODULE_TEXT = {
@@ -633,6 +900,7 @@
     bindInputs();
     renderPregnancy();
     renderNames();
+    renderScripts();
     renderGeneral();
   }
 
@@ -656,9 +924,10 @@
   $('shade').addEventListener('mousedown', function (e) { if (e.target === $('shade')) send('close', ''); });
 
   function applyScale() { document.documentElement.style.setProperty('--s', String(Math.max(0.6, Math.min(2, window.innerHeight / 1080)))); }
-  window.addEventListener('resize', function () { applyScale(); if (state) renderPregnancy(); });
+  window.addEventListener('resize', function () { applyScale(); if (state) renderPregnancy(); if (draft) paintCode(); });
   applyScale();
   buildSliders();
+  bindEditor();
 
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
@@ -673,6 +942,12 @@
         names: { notice: true },
         general: { loadNotice: true, pauseGame: true }
       },
+      scripts: [
+        { id: 'a1', name: 'Combat test', lines: ['; god mode and a sword', 'tgm', 'player.additem 0001359D 1', 'player.setav health 500', ''] },
+        { id: 'a2', name: 'Go to Whiterun', lines: ['coc WhiterunOrigin'] },
+        { id: 'a3', name: 'Clear weather', lines: ['fw 81a', 'set timescale to 6', 'player.modav carryweight 200'] }
+      ],
+      scriptRun: {},
       names: { nnd: true, version: '2.6.4', lists: 18, handler: true, repairedLastLoad: 3, repairedSession: 5,
                recent: ['Bandit -> Hrolf Ulfsson [Bandit]', 'Whiterun Guard -> Torvar [Whiterun Guard]', 'Farmer -> Ysolda Brannsdottir [Farmer]'] },
       modules: { omnisight: { available: true, needs: 'OStimNet' },
@@ -699,8 +974,22 @@
       if (cmd === 'ready') setTimeout(function () { window.snsxState(JSON.stringify(demo)); }, 0);
       if (cmd === 'close') document.body.classList.add('closed');
       if (cmd === 'save') { /* the demo keeps the page's local copy */ }
+      var d = data ? JSON.parse(data || '{}') : {};
+      if (cmd === 'scriptSave') {
+        var ex = demo.scripts.filter(function (x) { return x.id === d.id; })[0];
+        if (ex) { ex.name = d.name.trim() || 'Untitled'; ex.lines = d.lines; } else { d.id = 'n' + Date.now(); demo.scripts.push({ id: d.id, name: d.name.trim() || 'Untitled', lines: d.lines }); }
+        setTimeout(function () { window.snsxScriptSaved(JSON.stringify({ id: d.id, draft: d.draft })); window.snsxState(JSON.stringify(demo)); }, 0);
+      }
+      if (cmd === 'scriptDelete') { demo.scripts = demo.scripts.filter(function (x) { return x.id !== d.id; }); setTimeout(function () { window.snsxState(JSON.stringify(demo)); }, 0); }
+      if (cmd === 'scriptRun') {
+        var sc = demo.scripts.filter(function (x) { return x.id === d.id; })[0];
+        var ran = countCommands(sc.lines);
+        demo.scriptRun = { id: sc.id, name: sc.name, ran: ran, skipped: sc.lines.length - ran, serial: (demo.scriptRun.serial || 0) + 1 };
+        setTimeout(function () { window.snsxState(JSON.stringify(demo)); }, 0);
+      }
     };
     var m = /[?&]tab=(\w+)/.exec(location.search); if (m) tab = m[1];
+    if (/[?&]edit\b/.test(location.search)) setTimeout(function () { openEditor(demo.scripts[0]); }, 50);
     var off = /[?&]off=(\w+)/.exec(location.search); if (off) { demo.modules[off[1]].available = false; }
   }
   sendReady();

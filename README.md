@@ -57,7 +57,7 @@ installed. SkyrimNet's own Settings page cannot grey out settings or show live i
   SkyrimNet's dashboard.
 - **Hotkey for the SNSextras page:** opens and closes it in the game. Unset by default.
 
-The page has six tabs:
+The page has seven tabs:
 
 - **Overview:** each module with its switch, the mods SNSextras found with their versions (Fertility Mode gives no
   version information), and warnings (an old SNSextras left installed, DeDService.dll missing, DeD's Follow-up Prompt
@@ -66,6 +66,7 @@ The page has six tabs:
   settings, greyed out while the module is off or its mod is missing. A setting that needs a further mod (DeD's cum
   marks, M.A.R.A.S's announcement) is greyed out on its own when that mod is missing.
 - **NPC names:** the module's switch, its notification setting, how many NPCs it got NND to name, and the latest ones.
+- **Console Script Editor:** your own console scripts, each a button that runs it (see below).
 - **General:** the load notice and whether the game pauses while the page is open.
 
 Every change is saved at once, to `Data/SKSE/Plugins/SNSextras.json` (MO2 keeps it in Overwrite), and takes effect
@@ -149,6 +150,20 @@ never taken. The prompts here call OStimNet's `ostimnet_active_scenes` and `osti
 `get_ded_cum` and `get_ded_cum_any`, and OStimNet's `ocum_description`. When OStimNet.dll is not loaded, or DeD's cum module cannot register its
 decorators (DeD_Cum.esp or DeDService.dll missing), the DLL registers stand-ins under those names that answer
 "no scene" and "nobody marked". When a mod is present, its own decorators are left alone.
+
+### Console Script Editor
+
+Each script has a name and any number of rows, edited in a code view with numbered rows and VS Code colours (comments,
+references, commands, keywords, form IDs and numbers, strings). Pressing a script's button runs its rows in order, each
+as if typed into the console, at the console's selected reference if there is one (otherwise write `player.` and the
+like). Empty rows and rows starting with `;`, `#` or `//` are skipped. Each command is echoed to the console as
+`[script name] command`.
+
+- **New script** starts one; the pencil on a button opens it to edit, rename, move or delete (Delete asks for a second
+  click). **Run** in the editor saves first. Tab inserts four spaces; Ctrl+S saves.
+- Scripts are kept in `Data/SKSE/Plugins/SNSextras_ConsoleScripts.json` (MO2 keeps it in Overwrite).
+- While the page is open, its hotkey does not close it, so the key can be typed into the editor; close with Escape or
+  the close button. An unsaved edit stays in the editor until the page is reloaded.
 
 ## How NPC names works
 

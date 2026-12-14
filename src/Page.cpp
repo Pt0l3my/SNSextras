@@ -1,6 +1,7 @@
 #include "Page.h"
 
 #include "Config.h"
+#include "ConsoleScripts.h"
 #include "Integration.h"
 
 #include <thread>
@@ -59,11 +60,11 @@ namespace
                 }
                 const auto* b = e->AsButtonEvent();
                 if (b && b->GetDevice() == RE::INPUT_DEVICE::kKeyboard && b->IsDown() && static_cast<int>(b->GetIDCode()) == key) {
+                    // Only opens: while the page is open, the key may be typed into one of its text fields
+                    // (Escape or the close button close it). Never while another page (SkyrimNet's chat) is typing.
                     RunOnGameThread([]() {
-                        if (g_open) {
-                            Page::Close();
-                        } else if (!ConsoleOpen() && g_host && !g_host->OtherUIActive()) {
-                            Page::Open();   // never while another page (SkyrimNet's chat) is typing
+                        if (!g_open && !g_opening && !ConsoleOpen() && g_host && !g_host->OtherUIActive()) {
+                            Page::Open();
                         }
                     });
                 }
@@ -201,6 +202,24 @@ namespace Page
             const auto change = json::parse(payload, nullptr, false);
             if (change.is_object()) {
                 Integration::ApplySettings(change);
+            }
+            Push();
+        } else if (command == "scriptSave" || command == "scriptDelete" || command == "scriptRun" || command == "scriptMove") {
+            const auto j = json::parse(payload, nullptr, false);
+            if (j.is_object()) {
+                const auto id = j.value("id", "");
+                if (command == "scriptSave") {
+                    const auto saved = ConsoleScripts::Save(j);
+                    if (g_host && !saved.empty()) {
+                        g_host->Call("snsxScriptSaved", json{ { "id", saved }, { "draft", j.value("draft", "") } }.dump());
+                    }
+                } else if (command == "scriptDelete") {
+                    ConsoleScripts::Delete(id);
+                } else if (command == "scriptMove") {
+                    ConsoleScripts::Move(id, j.value("by", 0));
+                } else {
+                    ConsoleScripts::Run(id);
+                }
             }
             Push();
         } else if (command == "close") {
