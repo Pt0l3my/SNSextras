@@ -1,6 +1,7 @@
 #include "Config.h"
 #include "ConsoleScripts.h"
 #include "Fertility.h"
+#include "Hair.h"
 #include "Integration.h"
 #include "Names.h"
 #include "Page.h"
@@ -24,18 +25,21 @@ namespace
             Config::Load();
             ConsoleScripts::Load();
             Names::OnDataLoaded();
+            Hair::OnDataLoaded();
             Integration::OnDataLoaded();
             Page::Init();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
             Fertility::SetWorldReady(false);
             Names::OnPreLoadGame();
+            Hair::OnPreLoadGame();
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
         case SKSE::MessagingInterface::kNewGame:
             Fertility::SetWorldReady(true);
             Integration::OnGameLoaded();
             Names::OnGameLoaded();
+            Hair::OnGameLoaded();
             break;
         default:
             break;

@@ -115,6 +115,7 @@ namespace Config
                   { "partnerLearns", "shows" },   // shows | knows
                   { "thoughts", true }, { "cycleNotes", true }, { "holdMarasAnnouncement", true } } },
             { "names", { { "notice", true } } },
+            { "hair", { { "apply", true } } },   // saved hair fixes are applied whenever their NPC is around
             { "general", { { "loadNotice", true }, { "pauseGame", true } } },
         };
     }

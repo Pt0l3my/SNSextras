@@ -252,6 +252,57 @@
   kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: calc(4px * var(--s)); padding: 0 calc(6px * var(--s));
         font: inherit; font-size: calc(13px * var(--s)); background: var(--panel-2); }
   .hint { color: var(--muted); font-size: calc(13px * var(--s)); padding: calc(10px * var(--s)) calc(16px * var(--s)); }
+
+  /* hair */
+  .target { display: flex; align-items: center; gap: calc(14px * var(--s)); padding: calc(14px * var(--s)) calc(16px * var(--s)); }
+  .target .who { flex: 1; min-width: 0; }
+  .target .who b { display: block; font-size: calc(17px * var(--s)); font-weight: 600; }
+  .target .who span { display: block; color: var(--muted); font-size: calc(13px * var(--s)); }
+  .target .btns { display: flex; gap: calc(8px * var(--s)); flex-wrap: wrap; justify-content: flex-end; }
+  .savedlist { display: flex; align-items: center; gap: calc(10px * var(--s)); padding: calc(8px * var(--s)) calc(16px * var(--s));
+               border-bottom: 1px solid var(--line); }
+  .savedlist:last-child { border-bottom: 0; }
+  .savedlist .nm { flex: 1; min-width: 0; }
+  .savedlist .nm small { color: var(--faint); margin-left: calc(8px * var(--s)); }
+
+  body.hairmode #shade { display: none; }
+  #hairPanel { display: none; position: fixed; top: calc(70px * var(--s)); right: calc(36px * var(--s)); width: calc(330px * var(--s));
+               background: var(--bg); border: 1px solid var(--line); border-radius: calc(12px * var(--s));
+               box-shadow: 0 calc(12px * var(--s)) calc(40px * var(--s)) rgba(0, 0, 0, 0.55); padding: calc(14px * var(--s)); }
+  #hairPanel.left { right: auto; left: calc(36px * var(--s)); }
+  body.hairmode #hairPanel { display: block; }
+  body.closed #hairPanel { display: none; }
+  .hp-head { display: flex; align-items: center; gap: calc(8px * var(--s)); margin-bottom: calc(10px * var(--s)); }
+  .hp-head b { flex: 1; min-width: 0; font-size: calc(16px * var(--s)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hp-state { font-size: calc(12px * var(--s)); color: var(--muted); white-space: nowrap; }
+  .hp-state.dirty { color: var(--accent); }
+  .hp-state.bad { color: var(--bad); }
+  #pad { position: relative; width: 100%; height: 0; padding-top: 100%; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
+         cursor: crosshair; touch-action: none; overflow: hidden; }
+  #pad:focus { outline: none; border-color: rgba(217, 165, 74, 0.6); }
+  #pad svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #pad .lbl { position: absolute; font-size: calc(11px * var(--s)); color: var(--faint); pointer-events: none; text-transform: uppercase;
+              letter-spacing: 0.06em; }
+  #pad .lbl.t { top: calc(6px * var(--s)); left: 50%; transform: translateX(-50%); color: var(--muted); }
+  #pad .lbl.b { bottom: calc(6px * var(--s)); left: 50%; transform: translateX(-50%); }
+  #pad .lbl.l { left: calc(6px * var(--s)); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; transform: translateY(-50%) rotate(180deg); }
+  #pad .lbl.r { right: calc(6px * var(--s)); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; }
+  #knob { position: absolute; width: calc(18px * var(--s)); height: calc(18px * var(--s)); margin: calc(-9px * var(--s)) 0 0 calc(-9px * var(--s));
+          border-radius: 50%; background: var(--accent); border: 2px solid #fff8ea; box-shadow: 0 0 0 calc(4px * var(--s)) rgba(217, 165, 74, 0.25);
+          pointer-events: none; }
+  .hp-read { display: flex; justify-content: space-between; color: var(--muted); font-size: calc(12px * var(--s));
+             font-variant-numeric: tabular-nums; margin: calc(6px * var(--s)) 0 calc(4px * var(--s)); }
+  .hp-row { display: grid; grid-template-columns: calc(96px * var(--s)) 1fr calc(62px * var(--s)); align-items: center;
+            gap: calc(10px * var(--s)); padding: calc(7px * var(--s)) 0; font-size: calc(13px * var(--s)); }
+  .hp-row .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .seg button { flex: 1; font: inherit; font-size: calc(13px * var(--s)); color: var(--muted); background: none; border: 0;
+                padding: calc(5px * var(--s)) 0; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { color: #f3d9a4; background: rgba(217, 165, 74, 0.16); }
+  .hp-btns { display: flex; gap: calc(8px * var(--s)); margin-top: calc(12px * var(--s)); flex-wrap: wrap; }
+  .hp-btns .spacer { flex: 1; }
+  .hp-foot { color: var(--faint); font-size: calc(12px * var(--s)); margin-top: calc(10px * var(--s)); }
 </style>
 </head>
 <body class="closed">
@@ -390,6 +441,27 @@
         </div></div>
       </section>
 
+      <section id="tab-hair">
+        <h2>Hair</h2>
+        <p class="lead">Bends the ends of an NPC's hair away from where it clips, such as long hair going into the chest. Look at the NPC (crosshair on them) and open this page, then press Adjust hair: the page steps aside, and you drag the hair's ends while you watch. The fix belongs to that NPC and comes back whenever they are around.</p>
+        <div class="card" id="hairTarget"></div>
+        <div class="card rows" style="margin-top:calc(10px * var(--s))">
+          <div class="row"><div class="text"><b>Apply saved hair fixes</b>
+            <span>Off leaves every NPC's hair as the game has it; the fixes stay saved. Takes effect within a few seconds.</span></div>
+            <label class="sw"><input type="checkbox" data-key="hair.apply"><i></i></label></div>
+        </div>
+        <h3>Saved fixes</h3>
+        <div class="card" id="hairSaved"></div>
+        <h3>How it works</h3>
+        <div class="card"><div class="hint">
+          Below the height where the bend starts, the hair moves by the offset you set, a little at first and fully at its lowest point,
+          so the hairline and the top of the head never move. Strands decides which hair moves: what hangs in front of the head (over the
+          chest), what hangs behind it, or all of it. The change is made to that NPC's own copy of the hair, so other NPCs with the same
+          hairstyle stay as they are. Made for static hair: hair moved by physics (SMP, CBPC) follows its physics and may not keep the bend.
+          Fixes are kept in Data/SKSE/Plugins/SNSextras_Hair.json, by plugin and form ID, so they survive saves and load order changes.
+        </div></div>
+      </section>
+
       <section id="tab-scripts">
         <h2>Console Script Editor</h2>
         <p class="lead">Write console commands, one per row, and save them as a script: it becomes a button, and pressing it runs every row in order as if typed into the console (at the console's selected reference if there is one; otherwise write <code>player.</code> and the like). Rows starting with <code>;</code>, <code>#</code> or <code>//</code> are comments.</p>
@@ -418,6 +490,38 @@
 
     </main>
   </div>
+</div>
+
+<div id="hairPanel" role="dialog" aria-label="Adjust hair">
+  <div class="hp-head"><b id="hpName"></b><span class="hp-state" id="hpState"></span>
+    <button class="mini" id="hpSide" title="Move this panel to the other side of the screen">⇆</button></div>
+  <div id="pad" tabindex="0">
+    <svg viewBox="-100 -100 200 200" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="-100" y1="0" x2="100" y2="0" stroke="#2b313b" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <line x1="0" y1="-100" x2="0" y2="100" stroke="#2b313b" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <circle cx="0" cy="0" r="50" fill="none" stroke="#2b313b" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+      <ellipse cx="0" cy="4" rx="13" ry="15" fill="#1e222a" stroke="#4a515d" vector-effect="non-scaling-stroke"/>
+      <path d="M -5 -9 L 0 -19 L 5 -9 Z" fill="#4a515d"/>
+      <line id="padLine" x1="0" y1="0" x2="0" y2="0" stroke="#d9a54a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <span class="lbl t">Front (chest)</span><span class="lbl b">Back</span>
+    <span class="lbl l">NPC's left</span><span class="lbl r">NPC's right</span>
+    <i id="knob"></i>
+  </div>
+  <div class="hp-read"><span id="hpFront"></span><span id="hpSideVal"></span></div>
+  <div class="hp-row"><span>Lift</span><input type="range" min="-10" max="10" step="0.5" id="hpLift"><span class="v" id="hpLiftV"></span></div>
+  <div class="hp-row"><span>Spread</span><input type="range" min="-8" max="8" step="0.5" id="hpSpread"><span class="v" id="hpSpreadV"></span></div>
+  <div class="hp-row"><span>Bend starts</span><input type="range" min="5" max="95" step="1" id="hpStart"><span class="v" id="hpStartV"></span></div>
+  <div class="hp-row"><span>Strands</span><div class="seg" id="hpStrands" style="grid-column: 2 / 4">
+    <button data-v="front">Front</button><button data-v="back">Back</button><button data-v="all">All</button></div></div>
+  <div class="hp-btns">
+    <button class="btn primary" id="hpSave">Save</button>
+    <button class="btn" id="hpRevert">Revert</button>
+    <button class="btn" id="hpZero" title="Back to the original hair (saving then removes the fix)">Center</button>
+    <span class="spacer"></span>
+    <button class="btn" id="hpDone">Done</button>
+  </div>
+  <div class="hp-foot" id="hpFoot"></div>
 </div>
 
 <script>
@@ -859,6 +963,7 @@
     { id: 'dedCum', name: 'DeD cum comments', module: 'dedCum' },
     { id: 'pregnancy', name: 'Natural pregnancy', module: 'pregnancy' },
     { id: 'names', name: 'NPC names', module: 'names' },
+    { id: 'hair', name: 'Hair' },
     { id: 'scripts', name: 'Console Script Editor' },
     { id: 'general', name: 'General' }
   ];
@@ -968,6 +1073,191 @@
       ' under SkyrimNet &gt; Settings &gt; Plugins &gt; SNSextras, where a switch also opens this page. Close it with <kbd>Esc</kbd>.';
   }
 
+  // ---- hair ---------------------------------------------------------------------------------------------------
+  // The Hair tab shows the NPC the crosshair was on when the page opened. Adjust hair hides the window and shows a
+  // small panel instead, so the NPC stays in view: the pad moves the hair's ends (front/back, sideways), the sliders
+  // lift, spread and set where the bend starts. Every change is previewed on the NPC at once (hairPreview, at most
+  // every 40 ms); Save keeps it for that NPC; leaving without saving puts back what was saved.
+  var HAIR_RANGE = 12, UNIT_CM = 1.428;   // the pad's edge in game units; one unit is about 1.43 cm
+  var hairMode = false, hb = null, hbSent = '', hairTimer = 0, hairLast = 0, padDrag = false;
+  var armedKey = '', armTimer = 0;
+
+  function bendCopy(b) {
+    b = b || {};
+    return { front: +b.front || 0, side: +b.side || 0, lift: +b.lift || 0, spread: +b.spread || 0,
+             start: b.start == null ? 40 : +b.start, strands: b.strands || 'front' };
+  }
+  function bendZero(b) { return !b.front && !b.side && !b.lift && !b.spread; }
+  function bendSame(a, b) { return (bendZero(a) && bendZero(b)) || JSON.stringify(a) === JSON.stringify(b); }
+  function hairTarget() { return state && state.hair ? state.hair.target : null; }
+  function hairSaved() { var t = hairTarget(); return t && t.saved ? bendCopy(t.saved) : null; }
+  function hairDirty() { return !!hb && !bendSame(hb, hairSaved() || bendCopy({})); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function r1(v) { v = Math.round(v * 10) / 10; return Math.abs(v) < 0.3 ? 0 : v; }
+  function units(v) { return Math.abs(v).toFixed(1) + (v ? ' (≈' + Math.round(Math.abs(v) * UNIT_CM) + ' cm)' : ''); }
+  function signed(v) { return (v > 0 ? '+' : '') + v.toFixed(1); }
+
+  function sendHair() {
+    clearTimeout(hairTimer); hairTimer = 0;
+    if (!hb) return;
+    var k = JSON.stringify(hb);
+    if (k === hbSent) return;
+    hbSent = k; hairLast = Date.now();
+    send('hairPreview', k);
+  }
+  function previewHair() {
+    renderHairPanel();
+    var wait = 40 - (Date.now() - hairLast);
+    if (wait <= 0) sendHair(); else if (!hairTimer) hairTimer = setTimeout(sendHair, wait);
+  }
+
+  function enterHair() {
+    var t = hairTarget();
+    if (!t || !t.loaded || !t.hairShapes) return;
+    hb = bendCopy(t.current); hbSent = JSON.stringify(hb);
+    hairMode = true; document.body.classList.add('hairmode');
+    send('hairBegin', hbSent);
+    renderHairPanel();
+    $('pad').focus();
+  }
+  // a_tell: false when the plugin already ended the session (the page closed).
+  function leaveHair(a_tell) {
+    if (!hairMode) return;
+    clearTimeout(hairTimer); hairTimer = 0;
+    hairMode = false; hb = null; padDrag = false;
+    document.body.classList.remove('hairmode');
+    if (a_tell !== false) send('hairEnd', '');
+    render();
+  }
+
+  function arm(key) {
+    if (armedKey === key) { armedKey = ''; clearTimeout(armTimer); return true; }
+    armedKey = key; clearTimeout(armTimer);
+    armTimer = setTimeout(function () { armedKey = ''; if (state) renderHair(); }, 3000);
+    renderHair();
+    return false;
+  }
+
+  function renderHair() {
+    var h = state.hair || {}, t = h.target, html;
+    if (!t) {
+      html = '<div class="target"><div class="who"><b>No NPC targeted</b><span>Look at an NPC so the crosshair is on them, then open this page. ' +
+        'Or click an NPC with the console open, close the console, open this page and press Use console selection.</span></div>' +
+        '<div class="btns"><button class="btn" data-h="console">Use console selection</button></div></div>';
+    } else {
+      var notes = [];
+      if (!t.loaded) notes.push('Not in view right now.');
+      else if (!t.hairShapes) notes.push('No hair found (bald, or hidden by a helmet or hood).');
+      else notes.push(t.hairShapes + ' hair mesh' + (t.hairShapes === 1 ? '' : 'es') + '.');
+      notes.push(t.saved ? 'A fix is saved.' : 'No fix saved.');
+      var warn = t.runtime ? '<span class="needs">Created while playing (form ID FF…): the fix lasts as long as the game keeps this NPC.</span>' : '';
+      var can = t.loaded && t.hairShapes;
+      html = '<div class="target"><div class="who"><b>' + esc(t.name || '(no name)') + '</b><span>' + esc(notes.join(' ')) + '</span>' + warn + '</div>' +
+        '<div class="btns"><button class="btn primary" data-h="adjust"' + (can ? '' : ' disabled') + '>Adjust hair</button>' +
+        '<button class="btn" data-h="console">Use console selection</button>' +
+        (t.saved ? '<button class="btn danger' + (armedKey === t.key ? ' armed' : '') + '" data-h="remove">' +
+          (armedKey === t.key ? 'Press again to remove' : 'Remove fix') + '</button>' : '') + '</div></div>';
+    }
+    $('hairTarget').innerHTML = html;
+    var list = h.saved || [];
+    $('hairSaved').innerHTML = list.length ? list.map(function (e) {
+      var armed = armedKey === 'list:' + e.key;
+      return '<div class="savedlist"><div class="nm">' + esc(e.name || '(no name)') + '<small>' + esc(e.key) + '</small></div>' +
+        '<button class="mini' + (armed ? ' on' : '') + '" data-forget="' + esc(e.key) + '">' + (armed ? 'Press again' : 'Remove') + '</button></div>';
+    }).join('') : '<div class="empty">No hair fixes saved yet.</div>';
+  }
+
+  function renderHairPanel() {
+    if (!hairMode || !hb) return;
+    var t = hairTarget();
+    if (!t) { leaveHair(); return; }
+    $('hpName').textContent = t.name || '(no name)';
+    var st = $('hpState'), dirty = hairDirty();
+    if (t.editable === 0 && state.hair && state.hair._begun) { st.textContent = 'Cannot change this hair'; st.className = 'hp-state bad'; }
+    else if (dirty) { st.textContent = 'Not saved'; st.className = 'hp-state dirty'; }
+    else if (t.saved) { st.textContent = 'Saved'; st.className = 'hp-state'; }
+    else { st.textContent = 'Original'; st.className = 'hp-state'; }
+    var kx = 50 + hb.side / HAIR_RANGE * 50, ky = 50 - hb.front / HAIR_RANGE * 50;
+    $('knob').style.left = kx + '%'; $('knob').style.top = ky + '%';
+    var line = $('padLine');
+    line.setAttribute('x2', String(hb.side / HAIR_RANGE * 100)); line.setAttribute('y2', String(-hb.front / HAIR_RANGE * 100));
+    $('hpFront').textContent = (hb.front >= 0 ? 'Front ' : 'Back ') + units(hb.front);
+    $('hpSideVal').textContent = (hb.side >= 0 ? 'Right ' : 'Left ') + units(hb.side);
+    [['hpLift', 'lift'], ['hpSpread', 'spread'], ['hpStart', 'start']].forEach(function (p) {
+      var inp = $(p[0]);
+      if (document.activeElement !== inp) inp.value = hb[p[1]];
+      $(p[0] + 'V').textContent = p[1] === 'start' ? Math.round(hb.start) + '%' : signed(hb[p[1]]);
+    });
+    document.querySelectorAll('#hpStrands button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === hb.strands); });
+    $('hpSave').disabled = !dirty;
+    $('hpRevert').disabled = !dirty;
+    $('hpZero').disabled = bendZero(hb);
+    $('hpDone').textContent = dirty ? 'Leave without saving' : 'Done';
+    $('hpFoot').innerHTML = 'Drag on the pad, or use the arrow keys (<kbd>Shift</kbd> for bigger steps). Bend starts: share of the hair\'s length from the top. ' +
+      '<kbd>Esc</kbd> leaves without saving.';
+  }
+
+  function padAt(e) {
+    var r = $('pad').getBoundingClientRect();
+    if (!r.width) return;
+    var x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+    hb.side = r1(clamp(x, -1, 1) * HAIR_RANGE);
+    hb.front = r1(clamp(-y, -1, 1) * HAIR_RANGE);
+    previewHair();
+  }
+
+  function bindHair() {
+    $('hairTarget').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-h]') : null;
+      if (!b || b.disabled) return;
+      var what = b.getAttribute('data-h');
+      if (what === 'adjust') enterHair();
+      else if (what === 'console') send('hairConsole', '');
+      else if (what === 'remove') { var t = hairTarget(); if (t && arm(t.key)) send('hairReset', ''); }
+    });
+    $('hairSaved').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-forget]') : null;
+      if (!b) return;
+      var key = b.getAttribute('data-forget');
+      if (arm('list:' + key)) send('hairForget', JSON.stringify({ key: key }));
+    });
+    var pad = $('pad');
+    pad.addEventListener('mousedown', function (e) { if (!hb || e.button !== 0) return; e.preventDefault(); padDrag = true; pad.focus(); padAt(e); });
+    document.addEventListener('mousemove', function (e) { if (padDrag && hb) padAt(e); });
+    document.addEventListener('mouseup', function () { if (padDrag) { padDrag = false; sendHair(); } });
+    // In hair mode the arrow keys nudge the ends (except on a slider, which uses them itself).
+    document.addEventListener('keydown', function (e) {
+      if (!hairMode || !hb || (e.target && e.target.type === 'range')) return;
+      var step = e.shiftKey ? 2 : 0.5, used = true;
+      if (e.key === 'ArrowUp') hb.front = clamp(r1(hb.front + step), -HAIR_RANGE, HAIR_RANGE);
+      else if (e.key === 'ArrowDown') hb.front = clamp(r1(hb.front - step), -HAIR_RANGE, HAIR_RANGE);
+      else if (e.key === 'ArrowLeft') hb.side = clamp(r1(hb.side - step), -HAIR_RANGE, HAIR_RANGE);
+      else if (e.key === 'ArrowRight') hb.side = clamp(r1(hb.side + step), -HAIR_RANGE, HAIR_RANGE);
+      else used = false;
+      if (used) { e.preventDefault(); previewHair(); }
+    });
+    [['hpLift', 'lift'], ['hpSpread', 'spread'], ['hpStart', 'start']].forEach(function (p) {
+      var inp = $(p[0]);
+      inp.addEventListener('input', function () { if (!hb) return; hb[p[1]] = +inp.value; previewHair(); });
+      inp.addEventListener('change', function () { sendHair(); });
+    });
+    document.querySelectorAll('#hpStrands button').forEach(function (b) {
+      b.addEventListener('click', function () { if (!hb) return; hb.strands = b.getAttribute('data-v'); previewHair(); sendHair(); });
+    });
+    $('hpSave').addEventListener('click', function () { if (!hb) return; sendHair(); send('hairSave', ''); });
+    $('hpRevert').addEventListener('click', function () {
+      if (!hb) return;
+      var keep = { start: hb.start, strands: hb.strands };
+      hb = hairSaved() || bendCopy(keep);
+      hbSent = JSON.stringify(hb);
+      send('hairRevert', '');
+      renderHairPanel();
+    });
+    $('hpZero').addEventListener('click', function () { if (!hb) return; hb.front = hb.side = hb.lift = hb.spread = 0; previewHair(); sendHair(); });
+    $('hpDone').addEventListener('click', function () { leaveHair(); });
+    $('hpSide').addEventListener('click', function () { $('hairPanel').classList.toggle('left'); });
+  }
+
   function render() {
     if (!state) return;
     $('ver').textContent = state.version + (state.host ? ' · ' + state.host : '');
@@ -978,6 +1268,8 @@
     renderPregnancy();
     renderNames();
     renderScripts();
+    renderHair();
+    renderHairPanel();
     renderGeneral();
   }
 
@@ -986,17 +1278,22 @@
   window.snsxState = guarded('snsxState', function (arg) {
     var s = typeof arg === 'string' ? JSON.parse(arg) : arg;
     if (!s || !s.settings) return;
+    if (hairMode && s.hair) s.hair._begun = true;   // the plugin has answered hairBegin (or a later command)
     state = s;
     if (s.open) document.body.classList.remove('closed');
     render();
   });
-  window.snsxOpened = guarded('snsxOpened', function () { document.body.classList.remove('closed'); render(); });
-  window.snsxClosed = guarded('snsxClosed', function () { document.body.classList.add('closed'); });
+  window.snsxOpened = guarded('snsxOpened', function () { leaveHair(false); document.body.classList.remove('closed'); render(); });
+  window.snsxClosed = guarded('snsxClosed', function () { leaveHair(false); document.body.classList.add('closed'); });
 
   // ---- page events --------------------------------------------------------------------------------------------
   $('close').addEventListener('click', function () { if (!send('close', '')) document.body.classList.add('closed'); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { e.preventDefault(); if (!send('close', '')) document.body.classList.add('closed'); }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (hairMode) { leaveHair(); return; }   // Esc in hair mode leaves it (unsaved changes dropped), the page stays
+      if (!send('close', '')) document.body.classList.add('closed');
+    }
   });
   $('shade').addEventListener('mousedown', function (e) { if (e.target === $('shade')) send('close', ''); });
 
@@ -1004,11 +1301,12 @@
   window.addEventListener('resize', function () { applyScale(); if (state) renderPregnancy(); if (openEd) openEd.paint(); if (composer) composer.paint(); });
   applyScale();
   buildSliders();
+  bindHair();
 
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
     var demo = {
-      version: '1.2.0', host: 'Magelight UI 1.11.0', open: true, hotkey: 65,
+      version: '1.5.0', host: 'Magelight UI 1.11.0', open: true, hotkey: 65,
       settings: {
         modules: { omnisight: true, dedCum: true, pregnancy: true, names: true },
         omnisight: { ostimScenes: true, dedMarks: true },
@@ -1016,8 +1314,14 @@
         pregnancy: { signsAt: 6, suspectAt: 15, knowsAt: 30, showsAt: 45, paternity: 'suspected', partnerLearns: 'shows',
                      thoughts: true, cycleNotes: true, holdMarasAnnouncement: true },
         names: { notice: true },
+        hair: { apply: true },
         general: { loadNotice: true, pauseGame: true }
       },
+      hair: { savedCount: 2, apply: true,
+              saved: [{ key: 'Skyrim.esm|013BB3', name: 'Ysolda' }, { key: 'Skyrim.esm|01A6A8', name: 'Carlotta Valentia' }],
+              target: { name: 'Ysolda', key: 'Skyrim.esm|013BB3', runtime: false, loaded: true, hairShapes: 1, editable: 0,
+                        saved: { front: 3.5, side: 0, lift: 0, spread: 1.5, start: 40, strands: 'front' },
+                        current: { front: 3.5, side: 0, lift: 0, spread: 1.5, start: 40, strands: 'front' }, previewing: false } },
       scripts: [
         { id: 'a1', name: 'Combat test', lines: ['; god mode and a sword', 'tgm', 'player.additem 0001359D 1', 'player.setav health 500', ''] },
         { id: 'a2', name: 'Go to Whiterun', lines: ['coc WhiterunOrigin'] },
@@ -1056,6 +1360,20 @@
         if (ex) { ex.name = d.name.trim() || 'Untitled'; ex.lines = d.lines; } else { d.id = 'n' + Date.now(); demo.scripts.push({ id: d.id, name: d.name.trim() || 'Untitled', lines: d.lines }); }
         setTimeout(function () { window.snsxScriptSaved(JSON.stringify({ id: d.id, draft: d.draft })); window.snsxState(JSON.stringify(demo)); }, 0);
       }
+      if (cmd.indexOf('hair') === 0) {
+        var ht = demo.hair.target;
+        if (cmd === 'hairBegin' || cmd === 'hairPreview') { ht.current = d; ht.previewing = true; ht.editable = 1; }
+        if (cmd === 'hairSave') {
+          if (bendZero(ht.current)) { ht.saved = null; } else { ht.saved = JSON.parse(JSON.stringify(ht.current)); }
+          ht.previewing = false;
+          demo.hair.saved = demo.hair.saved.filter(function (x) { return x.key !== ht.key; });
+          if (ht.saved) demo.hair.saved.push({ key: ht.key, name: ht.name });
+        }
+        if (cmd === 'hairRevert' || cmd === 'hairEnd') { ht.current = ht.saved || {}; ht.previewing = false; }
+        if (cmd === 'hairReset') { ht.saved = null; ht.current = {}; demo.hair.saved = demo.hair.saved.filter(function (x) { return x.key !== ht.key; }); }
+        if (cmd === 'hairForget') { demo.hair.saved = demo.hair.saved.filter(function (x) { return x.key !== d.key; }); if (d.key === ht.key) ht.saved = null; }
+        if (cmd !== 'hairPreview') setTimeout(function () { window.snsxState(JSON.stringify(demo)); }, 0);
+      }
       if (cmd === 'scriptDelete') { demo.scripts = demo.scripts.filter(function (x) { return x.id !== d.id; }); setTimeout(function () { window.snsxState(JSON.stringify(demo)); }, 0); }
       if (cmd === 'scriptRun') {
         var sc = demo.scripts.filter(function (x) { return x.id === d.id; })[0];
@@ -1067,6 +1385,7 @@
     var m = /[?&]tab=(\w+)/.exec(location.search); if (m) tab = m[1];
     if (/[?&]edit\b/.test(location.search)) setTimeout(function () { openEditor(demo.scripts[0].id); }, 50);
     var off = /[?&]off=(\w+)/.exec(location.search); if (off) { demo.modules[off[1]].available = false; }
+    if (/[?&]hair\b/.test(location.search)) setTimeout(function () { enterHair(); hb.front = 4; hb.spread = 2; previewHair(); }, 80);
   }
   sendReady();
 })();

@@ -55,6 +55,11 @@
       "name": "Tamrielic Names",
       "version": "1.2.1",
       "where": "The Tamrielic Names release (Nexus 73153): SKSE/Plugins/NPCsNamesDistributor/*.json and Tamrielic Names_DISTR.ini."
+    },
+    "commonlibsse-ng": {
+      "name": "CommonLibSSE-NG (the game's layouts)",
+      "version": "550cc4fb9114649dcf526d1f3d73d710c5d7003b",
+      "where": "The CommonLibSSE-NG source at the REF pinned in ports/commonlibsse-ng/portfile.cmake (include/RE/...). A game update that moves these layouts reaches SNSextras through a CommonLib update."
     }
   },
   "touchpoints": [
@@ -677,6 +682,66 @@
             "GetProcAddress(pluginHandle, \"RequestPluginAPI\")",
             "kEnemyHUD,",
             "kOther,"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "GAME-HAIR-MESH",
+      "upstream": "commonlibsse-ng",
+      "kind": "writes",
+      "summary": "The hair module deep-copies an NPC's hair NiSkinPartition, gives the copy a dynamic vertex buffer and swaps it onto that NPC's NiSkinInstance under the skin lock (SE/AE offset 0x60); dynamic hair is edited in BSDynamicTriShape's vertex array; hair is found by head part editor ID in the face node",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/N/NiSkinPartition.h",
+          "symbols": [
+            "ID3D11Buffer*          vertexBuffer;   // 00",
+            "BSGraphics::VertexDesc vertexDesc;     // 10",
+            "std::uint8_t*          rawVertexData;  // 20",
+            "BSGraphics::TriShape*  buffData;        // 48",
+            "static_assert(sizeof(TriShape) == 0x30);"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/N/NiSkinInstance.h",
+          "symbols": [
+            "NiPointer<NiSkinPartition> skinPartition;                 // 18",
+            "NiAVObject*                rootParent;                    // 20",
+            "REX::W32::CRITICAL_SECTION lock;  // 60",
+            "static_assert(sizeof(NiSkinInstance) == 0x88);"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/B/BSDynamicTriShape.h",
+          "symbols": [
+            "void*         dynamicData; /* 00 */",
+            "BSSpinLock    lock;        /* 08 */",
+            "std::uint32_t dataSize;    /* 10 */"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/N/NiObject.h",
+          "symbols": [
+            "void                    CreateDeepCopy(NiPointer<NiObject>& a_object);"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/V/VertexDesc.h",
+          "symbols": [
+            "VF_FULLPREC = 0x400",
+            "VA_POSITION = 0x0,"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/src/RE/A/Actor.cpp",
+          "symbols": [
+            "GetObjectByName(facePart->formEditorID)"
           ]
         }
       ]

@@ -6,6 +6,7 @@
 #include "Config.h"
 #include "ConsoleScripts.h"
 #include "Fertility.h"
+#include "Hair.h"
 #include "Names.h"
 #include "Page.h"
 #include "Versions.h"
@@ -589,6 +590,7 @@ namespace Integration
         j["mods"] = ModList(d);
         j["warnings"] = Warnings(d);
         j["hotkey"] = Config::SnHotkey();
+        j["hair"] = Hair::State();
         j["scripts"] = ConsoleScripts::All();
         j["scriptRun"] = ConsoleScripts::LastRun();
         return j;

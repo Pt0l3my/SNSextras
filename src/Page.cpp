@@ -2,6 +2,7 @@
 
 #include "Config.h"
 #include "ConsoleScripts.h"
+#include "Hair.h"
 #include "Integration.h"
 
 #include <thread>
@@ -155,6 +156,7 @@ namespace Page
             return;
         }
         g_opening = true;
+        Hair::CaptureTarget();   // the NPC under the crosshair, before the page takes the screen
         Push();
         g_host->Open(Config::Raw()["general"].value("pauseGame", true));
     }
@@ -185,6 +187,7 @@ namespace Page
     {
         g_opening = false;
         g_open = false;
+        Hair::EndSession();   // an unsaved hair preview goes back to what is saved
         if (g_host) {
             g_host->Call("snsxClosed", "");
         }
@@ -219,6 +222,32 @@ namespace Page
                     ConsoleScripts::Move(id, j.value("by", 0));
                 } else {
                     ConsoleScripts::Run(id);
+                }
+            }
+            Push();
+        } else if (command.starts_with("hair")) {
+            // hairPreview is sent while dragging (throttled by the page); it changes no state the page shows, so it
+            // gets no reply.
+            if (command == "hairPreview") {
+                Hair::Preview(json::parse(payload, nullptr, false));
+                return;
+            }
+            if (command == "hairBegin") {
+                Hair::Preview(json::parse(payload, nullptr, false));   // prepares the NPC's own copy of its hair
+            } else if (command == "hairConsole") {
+                Hair::UseConsoleSelection();
+            } else if (command == "hairSave") {
+                Hair::Save();
+            } else if (command == "hairRevert") {
+                Hair::Revert();
+            } else if (command == "hairReset") {
+                Hair::Reset();
+            } else if (command == "hairEnd") {
+                Hair::EndSession();
+            } else if (command == "hairForget") {
+                const auto j = json::parse(payload, nullptr, false);
+                if (j.is_object()) {
+                    Hair::Forget(j.value("key", ""));
                 }
             }
             Push();

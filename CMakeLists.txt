@@ -8,7 +8,7 @@ if(NOT DEFINED VCPKG_TARGET_TRIPLET)
     set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
 endif()
 
-project(SNSextras VERSION 1.4.1 LANGUAGES CXX)
+project(SNSextras VERSION 1.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,6 +34,7 @@ add_library(${PROJECT_NAME} SHARED
     src/Integration.cpp
     src/Fertility.cpp
     src/Names.cpp
+    src/Hair.cpp
     src/Page.cpp
     src/HostMagelight.cpp
     src/HostPrisma.cpp

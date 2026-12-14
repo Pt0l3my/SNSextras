@@ -24,6 +24,9 @@ M.A.R.A.S are detected on their own; each module can be switched off, and a modu
 - **NPC names.** NPCs Names Distributor (NND) leaves an NPC with its generic name for good when anything asks for the
   name before the NPC has loaded in the world. This module gets NND to name those NPCs as they load and after each save
   load; names NPCs already have are kept.
+- **Hair fixes.** Long hair that clips into an NPC's chest (or anywhere else below the head) can be bent away on the
+  spot: target the NPC, open the page, drag the hair's ends while you watch, save. The fix belongs to that NPC and is
+  applied whenever they are around. Needs no other mod.
 
 ## Requirements
 
@@ -57,7 +60,7 @@ installed. SkyrimNet's own Settings page cannot grey out settings or show live i
   SkyrimNet's dashboard.
 - **Hotkey for the SNSextras page:** opens and closes it in the game. Unset by default.
 
-The page has seven tabs:
+The page has eight tabs:
 
 - **Overview:** each module with its switch, the mods SNSextras found with their versions (Fertility Mode gives no
   version information), and warnings (an old SNSextras left installed, DeDService.dll missing, DeD's Follow-up Prompt
@@ -66,6 +69,7 @@ The page has seven tabs:
   settings, greyed out while the module is off or its mod is missing. A setting that needs a further mod (DeD's cum
   marks, M.A.R.A.S's announcement) is greyed out on its own when that mod is missing.
 - **NPC names:** the module's switch, its notification setting, how many NPCs it got NND to name, and the latest ones.
+- **Hair:** the NPC you targeted, Adjust hair, and the list of saved hair fixes (see below).
 - **Console Script Editor:** your own console scripts, each a button that runs it (see below).
 - **General:** the load notice and whether the game pauses while the page is open.
 
@@ -101,6 +105,7 @@ at once.
 | Cycle and recovery notes | on | Her own bio mentions her cycle, and her recovery after a birth. |
 | Hold back M.A.R.A.S's conception announcement | on | The announcement shows as nothing anywhere and draws no reaction. Needs M.A.R.A.S. |
 | Notify when a save load names NPCs | on | After a save loads, how many NPCs around you were named. |
+| Apply saved hair fixes | on | Off gives every NPC its own hair back within a few seconds; the fixes stay saved. |
 | Load notice | on | One notification per session. |
 | Pause the game while the page is open | on | |
 
@@ -167,6 +172,33 @@ each command is echoed to the console as `[script name] command`.
 - While the page is open, its hotkey does not close it, so the key can be typed into an editor; close with Escape or
   the close button.
 
+### Hair fixes
+
+1. Look at the NPC so the crosshair is on them, and open the SNSextras page (or click the NPC with the console open,
+   close the console, open the page and press **Use console selection**). The **Hair** tab shows who is targeted.
+2. Press **Adjust hair**. The window steps aside and a small panel appears; the NPC stays in view, so position the
+   camera before opening the page (⇆ moves the panel to the other side).
+3. Drag on the pad: up moves the hair's ends to the NPC's front (out of the chest), down to its back, left and right
+   to the NPC's own left and right. The arrow keys nudge (Shift for bigger steps). Every change shows on the NPC at
+   once.
+   - **Lift** raises or lowers the ends. **Spread** moves strands away from the NPC's centre line on both sides.
+   - **Bend starts** is where the bend begins, as a share of the hair's length from the top: above it nothing
+     moves, below it the hair moves a little at first and the full amount at its lowest point.
+   - **Strands:** only the hair hanging in front of the head (over the chest; the default), only behind it, or all.
+4. **Save** keeps it. **Revert** goes back to what is saved, **Center** back to the original hair (saving that removes
+   the fix). **Done**, or Escape, leaves the panel; unsaved changes are dropped.
+
+How: the DLL finds the NPC's hair in its face node (the hair head part and its extra parts), gives that NPC its own
+copy of the hair mesh's skin partition (the game's own deep copy, as RaceMenu does for body morphs) with a vertex
+buffer it can rewrite, and moves the vertices below the bend. Other NPCs with the same hairstyle, and the mesh on
+disk, are not touched. Fixes are kept in `Data/SKSE/Plugins/SNSextras_Hair.json` by plugin and form ID, so they
+survive saves and load order changes; NPCs created while playing (form IDs starting with FF) keep theirs only as long
+as the game keeps that NPC. Each step is logged (`hair: ...` lines in `SNSextras.log`).
+
+Limits: made for static hair. Hair moved by physics (SMP, CBPC) follows its physics and may not keep the bend. The
+bend moves vertices, not the hair's shading, so very large offsets can look stretched; a few units is usually enough
+(one unit is about 1.4 cm). The player's own hair is not handled.
+
 ## How NPC names works
 
 NND names an NPC the first time anything asks for its name, from the name list whose keyword the NPC carries (Tamrielic
@@ -203,7 +235,8 @@ sight-gated bio facts alone. The bio check looks at the marked person DeD picks 
 ## Maintenance
 
 `compat/` tracks every point where SNSextras depends on another mod, with labels (`SNX:...`) in the code. When
-SkyrimNet, OStimNet, DeD, FMR, SeverActions or M.A.R.A.S update, `compat/check.py` reports what changed and which files
+SkyrimNet, OStimNet, DeD, FMR, SeverActions, M.A.R.A.S, NND, the page hosts, or the pinned CommonLibSSE-NG (whose game
+layouts the hair fixes rely on) update, `compat/check.py` reports what changed and which files
 to revisit; see `compat/README.md`. `tests/prompts/` renders every prompt in many situations; see its README.
 
 ## Building
