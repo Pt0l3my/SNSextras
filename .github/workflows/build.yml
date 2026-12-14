@@ -1,0 +1,169 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a release with this version tag (e.g. v1.0.0). Leave empty to only build."
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # the release step publishes a GitHub Release on v* tags
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      # Short paths: CommonLib's sources overflow MAX_PATH under the default workspace.
+      VCPKG_INSTALLED: C:\b\vi
+      BUILD_DIR: C:\b\o
+    steps:
+      # This repository uses Git's SHA-256 object format, which actions/checkout cannot fetch (it always creates a
+      # SHA-1 repository). Check out by hand with the matching format.
+      - name: Check out (SHA-256 repository)
+        shell: pwsh
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$env:GITHUB_REPOSITORY"
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth 1 origin $env:GITHUB_REF
+          if ($LASTEXITCODE -ne 0) { throw "fetch failed" }
+          git checkout --force FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw "checkout failed" }
+          git log -1 --format="%H %s"
+
+      - name: Restore vcpkg packages
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            C:\b\vi
+            ~\AppData\Local\vcpkg\archives
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
+          restore-keys: |
+            vcpkg-
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Ninja, and point vcpkg at Visual Studio
+        shell: pwsh
+        run: |
+          # vcpkg does not always detect the newest Visual Studio on its own (Magelight's build notes the same).
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          "VCPKG_VISUAL_STUDIO_PATH=$vs" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # Use the runner's standalone vcpkg, never the VS-bundled one msvc-dev-cmd points VCPKG_ROOT at.
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $ninjaDir = Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja"
+          if (-not (Test-Path (Join-Path $ninjaDir "ninja.exe"))) {
+            python -m pip install --quiet ninja
+            $ninjaDir = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          }
+          $ninjaDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          Write-Host "Visual Studio: $vs"
+          Write-Host "Ninja: $ninjaDir"
+
+      - name: Configure
+        id: configure
+        shell: pwsh
+        run: |
+          $vcpkg = $env:VCPKG_INSTALLATION_ROOT
+          cmake -G Ninja -S . -B "$env:BUILD_DIR" `
+            "-DCMAKE_BUILD_TYPE=Release" `
+            "-DCMAKE_TOOLCHAIN_FILE=$vcpkg\scripts\buildsystems\vcpkg.cmake" `
+            "-DVCPKG_TARGET_TRIPLET=x64-windows-static" `
+            "-DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED" `
+            "-DCMAKE_C_COMPILER=cl.exe" "-DCMAKE_CXX_COMPILER=cl.exe"
+          if ($LASTEXITCODE -ne 0) { throw "configure failed" }
+
+      # Saved as soon as the libraries are built, so a later failure does not throw away ~25 minutes of vcpkg work.
+      - name: Save vcpkg packages
+        if: always() && steps.configure.outcome == 'success' && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            C:\b\vi
+            ~\AppData\Local\vcpkg\archives
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake --build "$env:BUILD_DIR" --config Release
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
+
+      - name: Stage MO2 mod
+        shell: pwsh
+        run: |
+          $stage = "stage\SNSextras"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -Recurse -Force "dist\*" $stage
+          New-Item -ItemType Directory -Force -Path "$stage\SKSE\Plugins" | Out-Null
+          Copy-Item -Force "$env:BUILD_DIR\SNOStimDeD.dll" "$stage\SKSE\Plugins\"
+          Copy-Item -Force README.md "$stage\SNSextras-README.md"
+          Copy-Item -Force THIRD-PARTY-NOTICES.md "$stage\SNSextras-THIRD-PARTY-NOTICES.md"
+          Get-ChildItem -Recurse -File $stage | ForEach-Object { $_.FullName.Substring((Resolve-Path $stage).Path.Length + 1) }
+
+      # Release: either "Run workflow" with a version (creates the tag on this commit) or a pushed v* tag.
+      # Zips the mod folder's contents (SKSE/ at the root) and publishes it as the release asset.
+      - name: Publish release
+        if: (github.event_name == 'workflow_dispatch' && inputs.release != '') || startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_INPUT: ${{ inputs.release }}
+        run: |
+          $tag = if ($env:RELEASE_INPUT) { $env:RELEASE_INPUT.Trim() } else { $env:GITHUB_REF_NAME }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$') { throw "Version must look like v1.0.0 (got '$tag')" }
+          $zip = "SNSextras-$tag.zip"
+          Compress-Archive -Path "stage\SNSextras\*" -DestinationPath $zip -Force
+          $repo = $env:GITHUB_REPOSITORY
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) {
+            # The release already exists (e.g. made on github.com): attach the zip, fill in empty notes.
+            gh release upload $tag $zip --repo $repo --clobber
+            if ($LASTEXITCODE -ne 0) { throw "upload failed" }
+            $body = gh release view $tag --repo $repo --json body --jq .body
+            if (-not "$body".Trim()) {
+              gh release edit $tag --repo $repo --notes-file release-notes.md
+              if ($LASTEXITCODE -ne 0) { throw "notes failed" }
+            }
+          } else {
+            gh release create $tag $zip --repo $repo --target $env:GITHUB_SHA `
+              --title "SNSextras $tag" --notes-file release-notes.md
+            if ($LASTEXITCODE -ne 0) { throw "release failed" }
+          }
+
+      # Main-branch builds also put the finished MO2 zip on a one-commit "build-output" branch, so it can be fetched
+      # with plain git. Pushes made with the workflow token never start another run.
+      - name: Publish build-output branch
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(SNOStimDeD VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $out = Join-Path $env:RUNNER_TEMP "build-output"
+          git init -q --object-format=sha256 $out
+          Compress-Archive -Path "stage\SNSextras\*" -DestinationPath (Join-Path $out "SNSextras-v$version.zip") -Force
+          Set-Location $out
+          git checkout -q -b build-output
+          git add -A
+          git -c user.name="SNSextras CI" -c user.email="noreply@example.com" commit -q -m "MO2 build of $env:GITHUB_SHA"
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git -c http.extraheader="AUTHORIZATION: basic $auth" push -q --force "https://github.com/$env:GITHUB_REPOSITORY" build-output
+          if ($LASTEXITCODE -ne 0) { throw "push failed" }
+
+      # Upload the mod folder's contents so SKSE/ sits at the zip's root, where MO2 expects them.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SNSextras-mod
+          path: stage/SNSextras/

@@ -1,0 +1,40 @@
+{# DeD Cum - disposition guidance for witnesses, with sight and scene settings (SNOStimDeD).
+   Replaces regalrascal.cum's file of the same path (this plugin must sit above DeD Cum).
+   DeD's get_ded_cum_any still decides whether anyone near the speaker is marked (it applies DeD's expiry); without
+   DeD, the SNOStimDeD DLL answers it with "nobody". On top of that, per the settings: the speaker must not be in an
+   OStimNet scene (dedCum.blockCommenterInScene); the marked person must not be in one either
+   (dedCum.blockMarkedInScene); and the speaker must have line of sight to them (dedCum.requireSight). Marked people
+   are found through DeD's own per-actor PapyrusUtil list (DeD_Cum_Locations), read with the built-in papyrus_util,
+   so this works for the player and any nearby NPC. With all three settings off, DeD's original text is used. #}
+{%- set dedany = get_ded_cum_any(npc.UUID) -%}
+{%- if dedany and dedany.any -%}
+{%- set _st = snod_state(player.UUID).settings -%}
+{%- if not _st.cumSight and not _st.cumBlockCommenterScene and not _st.cumBlockMarkedScene %}
+When reacting to the cum-soaked person, let your own arousal color your reaction -- characters with higher arousal may find the visible cum, applied or seen, more alluring; decide your reaction per the context.
+{% else -%}
+{%- set _me = true -%}
+{%- if _st.cumBlockCommenterScene -%}{%- if ostimnet_actor_scene(npc.UUID).scene -%}{%- set _me = false -%}{%- endif -%}{%- endif -%}
+{%- if _me -%}
+{%- set _cands = [] -%}
+{%- set _cands = append(_cands, player) -%}
+{%- for c in get_nearby_npc_list(npc.UUID) -%}{%- if c.UUID != player.UUID -%}{%- set _cands = append(_cands, c) -%}{%- endif -%}{%- endfor -%}
+{%- set _seen = [] -%}
+{%- for c in _cands -%}
+{%- if c.UUID != npc.UUID -%}
+{%- set _l = papyrus_util("GetStringList", c.UUID, "DeD_Cum_Locations") -%}
+{%- if isArray(_l) and length(_l) > 0 -%}
+{%- set _ok = true -%}
+{%- if _st.cumBlockMarkedScene -%}{%- if ostimnet_actor_scene(c.UUID).scene -%}{%- set _ok = false -%}{%- endif -%}{%- endif -%}
+{%- if _ok and _st.cumSight -%}{%- if not has_line_of_sight(npc.UUID, c.UUID) -%}{%- set _ok = false -%}{%- endif -%}{%- endif -%}
+{%- if _ok -%}{%- set _seen = append(_seen, c.name) -%}{%- endif -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if length(_seen) > 0 -%}
+{%- set _who = "person" -%}{%- if length(_seen) > 1 -%}{%- set _who = "people" -%}{%- endif -%}
+{%- set _how = "nearby" -%}{%- if _st.cumSight -%}{%- set _how = "you can see" -%}{%- endif %}
+When reacting to the cum-soaked {{ _who }} {{ _how }} ({{ join(_seen, ", ") }}), let your own arousal color your reaction -- characters with higher arousal may find the visible cum, applied or seen, more alluring; decide your reaction per the context.
+{% endif -%}
+{%- endif -%}
+{%- endif -%}
+{%- endif -%}
