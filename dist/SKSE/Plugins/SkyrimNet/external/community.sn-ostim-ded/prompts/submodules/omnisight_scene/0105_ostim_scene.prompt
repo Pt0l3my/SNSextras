@@ -1,4 +1,5 @@
-{# OmniSight Scene Submodule - OStim Sexual Activity Detection (based on Severause's Omnisight_Ostim prompt) #}
+{# OmniSight Scene Submodule - OStim Sexual Activity Detection (based on Severause's Omnisight_Ostim prompt)
+   Upstream: SNX:SN-OMNISIGHT-SCENE SNX:SN-TEMPLATE-FUNCS SNX:OSTIMNET-SCENES SNX:DED-CUM-DATA (see compat/upstream.json) #}
 {# Reads OStimNet's active scenes (ostimnet_active_scenes, OStimNet 2.10 and later). Only scenes the player is in, can
    see, or is within about 20 m of are described, the same reach OStimNet uses for onlookers. Scene captures describe
    the place only; while such a scene is active this submodule makes an exception for its participants. Outside one it

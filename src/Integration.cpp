@@ -1,6 +1,9 @@
 #include "Integration.h"
 
+// SNX:SN-PUBLICAPI-HEADER SNX:SN-DECORATOR-API: vendored dev-kit headers; the Public* calls this file makes.
 #include "PublicAPI.h"
+
+#include "Fertility.h"
 
 #include <thread>
 
@@ -17,6 +20,7 @@
 
 namespace
 {
+    // SNX:SN-PLUGIN-SETTINGS: settings/SNOStimDeD.yaml, read with PublicGetPluginConfigValue.
     constexpr const char* kConfig = "SNOStimDeD";   // settings/SNOStimDeD.yaml in the plugin folder
 
     // ------------------------------------------------------------------------------------------------ detection
@@ -39,6 +43,10 @@ namespace
         std::optional<bool> dedEnabled;        // DeD.fw.enabled    (master switch, default on)
         std::optional<bool> dedCumDetection;   // DeD.Cum.Detection (default on)
         std::optional<bool> dedFollowUp;       // DeD.Cum.FollowUp  (Follow-up Prompt, default off)
+        bool fmr = false;               // Fertility Mode.esm
+        bool severActions = false;      // SeverActions.esp
+        bool maras = false;             // TT_MARAS.esp
+        bool marasDll = false;          // MARAS.dll
     };
 
     std::mutex g_detLock;
@@ -73,18 +81,8 @@ namespace
 
     // ------------------------------------------------------------------------------------------------ settings
 
-    struct Settings
-    {
-        bool omnisightScenes = true;          // omnisight.ostimScenes
-        bool omnisightDedMarks = true;        // omnisight.dedMarks
-        bool cumSight = true;                 // dedCum.requireSight
-        bool cumBlockCommenterScene = true;   // dedCum.blockCommenterInScene
-        bool cumBlockMarkedScene = true;      // dedCum.blockMarkedInScene
-        bool loadNotice = true;               // general.loadNotice
-    };
-
     std::mutex g_setLock;
-    Settings g_set;
+    Integration::Settings g_set;
     std::chrono::steady_clock::time_point g_setAt{};
     bool g_setRead = false;
 
@@ -117,7 +115,44 @@ namespace
         }
     }
 
-    // Read at most once a second: snod_state is called on SkyrimNet's render workers.
+    int ConfigInt(const char* a_path, int a_default, int a_min, int a_max)
+    {
+        if (!PublicGetPluginConfigValue) {
+            return a_default;
+        }
+        try {
+            const auto text = PublicGetPluginConfigValue(kConfig, a_path, std::to_string(a_default).c_str());
+            std::size_t used = 0;
+            const double v = std::stod(text, &used);
+            return used ? std::clamp(static_cast<int>(std::lround(v)), a_min, a_max) : a_default;
+        } catch (...) {
+            return a_default;
+        }
+    }
+
+    // Lower-cased, with spaces, quotes and separators dropped: "When it shows" -> "whenitshows".
+    std::string ConfigWord(const char* a_path, const char* a_default)
+    {
+        std::string raw = a_default;
+        if (PublicGetPluginConfigValue) {
+            try {
+                raw = PublicGetPluginConfigValue(kConfig, a_path, a_default);
+            } catch (...) {
+            }
+        }
+        std::string v;
+        for (const unsigned char c : raw) {
+            if (std::isalnum(c)) {
+                v.push_back(static_cast<char>(std::tolower(c)));
+            }
+        }
+        return v;
+    }
+}
+
+namespace Integration
+{
+    // Read at most once a second: snod_state and snod_pregnancy are called on SkyrimNet's render workers.
     Settings CurrentSettings()
     {
         std::scoped_lock lock(g_setLock);
@@ -130,12 +165,29 @@ namespace
             s.cumBlockCommenterScene = ConfigBool("dedCum.blockCommenterInScene", true);
             s.cumBlockMarkedScene = ConfigBool("dedCum.blockMarkedInScene", true);
             s.loadNotice = ConfigBool("general.loadNotice", true);
+            s.pregSignsAt = ConfigInt("pregnancy.signsAt", 6, 0, 100);
+            s.pregSuspectAt = std::max(s.pregSignsAt, ConfigInt("pregnancy.suspectAt", 15, 0, 100));
+            s.pregKnowsAt = std::max(s.pregSuspectAt, ConfigInt("pregnancy.knowsAt", 30, 0, 100));
+            s.pregShowsAt = ConfigInt("pregnancy.showsAt", 45, 0, 100);
+            const auto paternity = ConfigWord("pregnancy.paternity", "suspected");
+            s.pregPaternity = (paternity.find("unnamed") != std::string::npos) ? "unnamed" :
+                              (paternity.find("named") != std::string::npos && paternity.find("suspect") == std::string::npos) ? "named" :
+                                                                                                                                 "suspected";
+            s.pregPartnerLearns = (ConfigWord("pregnancy.partnerLearns", "when it shows").find("knows") != std::string::npos) ? "knows" : "shows";
+            s.pregThoughts = ConfigBool("pregnancy.thoughts", true);
+            s.pregCycleNotes = ConfigBool("pregnancy.cycleNotes", true);
+            s.pregHoldMarasAnnouncement = ConfigBool("pregnancy.holdMarasAnnouncement", true);
             g_set = s;
             g_setAt = now;
             g_setRead = true;
         }
         return g_set;
     }
+}
+
+namespace
+{
+    using Integration::CurrentSettings;
 
     // ------------------------------------------------------------------------------------------------ decorators
 
@@ -154,6 +206,15 @@ namespace
             { "cumBlockCommenterScene", s.cumBlockCommenterScene },
             { "cumBlockMarkedScene", s.cumBlockMarkedScene },
             { "loadNotice", s.loadNotice },
+            { "pregSignsAt", s.pregSignsAt },
+            { "pregSuspectAt", s.pregSuspectAt },
+            { "pregKnowsAt", s.pregKnowsAt },
+            { "pregShowsAt", s.pregShowsAt },
+            { "pregPaternity", s.pregPaternity },
+            { "pregPartnerLearns", s.pregPartnerLearns },
+            { "pregThoughts", s.pregThoughts },
+            { "pregCycleNotes", s.pregCycleNotes },
+            { "pregHoldMarasAnnouncement", s.pregHoldMarasAnnouncement },
         };
         j["ostimnet"] = {
             { "ostim", d.ostim },
@@ -173,6 +234,13 @@ namespace
             { "enabled", Tri(d.dedEnabled) },
             { "cumDetection", Tri(d.dedCumDetection) },
             { "followUp", Tri(d.dedFollowUp) },
+        };
+        j["pregnancy"] = {
+            { "fmr", d.fmr },
+            { "fmrReading", Fertility::Reading() },
+            { "severActions", d.severActions },
+            { "maras", d.maras && d.marasDll },
+            { "marasAnnouncementHidden", Fertility::MarasAnnouncementHidden() },
         };
         return j.dump();
     }
@@ -200,6 +268,7 @@ namespace
         return ok;
     }
 
+    // SNX:OSTIMNET-SCENES: stand-ins answer with the shapes OStimNet's own decorators return.
     bool RegisterOStimNetStandIns()
     {
         const bool a = RegisterStandIn("ostimnet_active_scenes",
@@ -234,6 +303,7 @@ namespace
         std::function<void(std::optional<std::int32_t>)> fn_;
     };
 
+    // SNX:DED-SETTINGS: DeD keeps its MCM toggles in these global StorageUtil keys.
     // StorageUtil.GetIntValue(None, key, default), asynchronously on the Papyrus VM.
     void ReadStorageInt(const char* a_key, std::int32_t a_default, std::optional<bool> Detection::* a_field)
     {
@@ -279,11 +349,29 @@ namespace
             YesNo(d.dedFramework), YesNo(d.dedCum), YesNo(d.dedFhu), YesNo(d.dedSlaveTats), YesNo(d.dedService));
         logger::info("DeD cum decorators {}, stand-ins {}; DeD master {}, cum detection {}, Follow-up Prompt {}",
             YesNo(d.dedDecorators), YesNo(d.dedStandIns), TriText(d.dedEnabled), TriText(d.dedCumDetection), TriText(d.dedFollowUp));
+        logger::info("Fertility Mode.esm {} (data read {}), SeverActions.esp {}, TT_MARAS.esp {}, MARAS.dll {}, MARAS announcement hidden {}",
+            YesNo(d.fmr), YesNo(Fertility::Reading()), YesNo(d.severActions), YesNo(d.maras), YesNo(d.marasDll),
+            YesNo(Fertility::MarasAnnouncementHidden()));
+    }
+
+    // Second notice line, only when FMR is there: what the natural-pregnancy plugin replaces.
+    std::string PregnancyNoticeText(const Detection& d)
+    {
+        std::string s = "SNSextras: Fertility Mode found, pregnancy awareness is natural";
+        if (d.severActions && d.maras && d.marasDll) {
+            s += " (replaces SeverActions' and MARAS' pregnancy text)";
+        } else if (d.severActions) {
+            s += " (replaces SeverActions' pregnancy text)";
+        } else if (d.maras && d.marasDll) {
+            s += " (replaces MARAS' pregnancy text)";
+        }
+        s += ".";
+        return s;
     }
 
     std::string NoticeText(const Detection& d)
     {
-        std::string s = "SN OStim+DeD: ";
+        std::string s = "SNSextras: ";
         if (!d.ostimnetDll) {
             s += "OStimNet not found, scene parts off";
         } else if (!d.ostimnetDecorators) {
@@ -322,6 +410,9 @@ namespace
                     LogDetection(d);
                     if (a_notice && CurrentSettings().loadNotice && !g_noticeShown.exchange(true)) {
                         RE::SendHUDMessage::ShowHUDMessage(NoticeText(d).c_str());
+                        if (d.fmr) {
+                            RE::SendHUDMessage::ShowHUDMessage(PregnancyNoticeText(d).c_str());
+                        }
                     }
                 });
             }
@@ -363,17 +454,33 @@ namespace Integration
             g_det.ostim = PluginLoaded("OStim.esp");
             g_det.ostimnetPlugin = PluginLoaded("TT_OStimNet.esp");
             g_det.ostimnetDll = DllLoaded("OStimNet.dll");
+            // SNX:DED-FILES SNX:SA-FILES SNX:MARAS-FILES: the plugin and DLL names detected here.
             g_det.dedFramework = PluginLoaded("DeD_Framework.esp");
             g_det.dedCum = PluginLoaded("DeD_Cum.esp");
             g_det.dedFhu = PluginLoaded("DeD_FHU.esp");
             g_det.dedSlaveTats = PluginLoaded("DeD_SlaveTats.esp");
             g_det.dedService = DllLoaded("DeDService.dll");
+            g_det.fmr = PluginLoaded("Fertility Mode.esm");
+            g_det.severActions = PluginLoaded("SeverActions.esp");
+            g_det.maras = PluginLoaded("TT_MARAS.esp");
+            g_det.marasDll = DllLoaded("MARAS.dll");
         }
 
         if (!RegisterValue("snod_state", "SkyrimNet OStim and DeD Integration: its settings and what it detected (OStimNet, DeD)",
                 []() { return StateJson(); })) {
             logger::error("snod_state was not registered (SkyrimNet API v{}): this mod's prompts cannot render", Snapshot().snApi);
         }
+        // Always registered (also without FMR, answering "not tracked"), so the natural-pregnancy prompts always render.
+        bool pregOk = false;
+        if (PublicRegisterUuidDecorator) {
+            pregOk = PublicRegisterUuidDecorator("snod_pregnancy",
+                "SNSextras: how far a woman's pregnancy has gone, staged into what she and others could naturally notice (Fertility Mode Reloaded)",
+                [](uint64_t a_uuid) -> std::string { return Fertility::StateJson(a_uuid); });
+        }
+        if (!pregOk) {
+            logger::error("snod_pregnancy was not registered (needs SkyrimNet API v17+): the natural-pregnancy prompts cannot render");
+        }
+        Fertility::OnDataLoaded();
 
         const auto d = Snapshot();
         // OStimNet registers its decorators from its own DLL; without the DLL nobody will.
@@ -381,6 +488,7 @@ namespace Integration
             std::scoped_lock lock(g_detLock);
             g_det.ostimnetStandIns = true;
         }
+        // SNX:DED-CUM-DATA: get_ded_cum / get_ded_cum_any stand-ins, in the shapes DeD returns.
         // DeD registers its cum decorators from Papyrus on every load, but only with DeD_Cum.esp and DeDService.dll.
         if (!d.dedCum || !d.dedService) {
             const bool a = RegisterStandIn("get_ded_cum", "Stand-in from SNOStimDeD while DeD's cum module is not available: nobody marked",

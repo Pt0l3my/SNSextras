@@ -1,13 +1,18 @@
 {
   "id": "community.sn-ostim-ded",
   "type": "bundle",
-  "title": "SkyrimNet OStim and DeD Integration",
-  "tagline": "OStim scenes in OmniSight captures, and DeD cum comments that respect sight and scenes. Detects OStimNet and DeD on its own.",
+  "title": "SNSextras",
+  "tagline": "OStim scenes in OmniSight captures, DeD cum comments that respect sight and scenes, and the settings for all of SNSextras.",
   "description": "Needs only SkyrimNet; its SKSE plugin (SNOStimDeD.dll) detects the rest.\n\n- **OmniSight:** while OStimNet reports an OStim scene the player is in, can see, or is near, scene captures describe it and its participants explicitly, with DeD's cum marks when DeD's cum module is installed. Based on Severause's Omnisight_Ostim prompt.\n- **DeD cum comments:** replaces three files of DeD's cum module (regalrascal.cum, MIT) so a cum mark only reaches NPCs who can see the marked person, and not while either is in an OStim scene.\n\nEach part can be switched under Settings > Plugins > SNOStimDeD. A part whose mod is missing stays off. Keep this plugin above DeD Cum in the plugin order.",
   "author": "community",
-  "tags": ["omnisight", "ostim", "nsfw", "triggers"],
+  "tags": [
+    "omnisight",
+    "ostim",
+    "nsfw",
+    "triggers"
+  ],
   "nsfw": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "min_skyrimnet_version": "0.25.0",
   "mods": [
     {

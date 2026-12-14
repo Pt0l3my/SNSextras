@@ -1,0 +1,522 @@
+{
+  "tag": "SNX",
+  "upstreams": {
+    "skyrimnet": {
+      "name": "SkyrimNet (game plugin)",
+      "version": "1.4.2",
+      "where": "The SkyrimNet game plugin archive (SKSE/Plugins/SkyrimNet.dll and SKSE/Plugins/SkyrimNet/library/skyrimnet.base)."
+    },
+    "skyrimnet-devkit": {
+      "name": "SkyrimNet developer kit",
+      "version": "1.4.2-rc1",
+      "where": "The SkyrimNet developer kit (CppAPI/ headers, docs/modding)."
+    },
+    "ostimnet": {
+      "name": "OStimNet",
+      "version": "2.10.3",
+      "where": "The OStimNet archive (TT_OStimNet.esp, SKSE/Plugins/OStimNet.dll)."
+    },
+    "ded": {
+      "name": "Delectatio et Dominium",
+      "version": "0.7.0",
+      "where": "The DeD release archive (github.com/regalrascal/Delectatio-et-Dominium)."
+    },
+    "fmr": {
+      "name": "Fertility Mode Reloaded",
+      "version": "1.0.7",
+      "where": "The Fertility Mode Reloaded archive (Fertility Mode.esm, scripts/*.pex)."
+    },
+    "severactions": {
+      "name": "SeverActions",
+      "version": "4.9.3",
+      "where": "The SeverActions FOMOD archive (all FOMOD folders are searched)."
+    },
+    "maras": {
+      "name": "M.A.R.A.S",
+      "version": "2.11.0",
+      "where": "The M.A.R.A.S archive (TT_MARAS.esp, SKSE/Plugins/MARAS.dll, Scripts/Source)."
+    }
+  },
+  "touchpoints": [
+    {
+      "label": "SN-DECORATOR-API",
+      "upstream": "skyrimnet",
+      "kind": "api",
+      "summary": "SkyrimNet.dll exports the DLL calls: decorators, settings, events, UUIDs",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "PublicGetVersion",
+            "PublicRegisterUuidDecorator",
+            "PublicRegisterDecorator",
+            "PublicHasDecorator",
+            "PublicGetPluginConfigValue",
+            "PublicRegisterEventSchema",
+            "PublicRegisterEvent",
+            "PublicFormIDToUUID"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-TEMPLATE-FUNCS",
+      "upstream": "skyrimnet",
+      "kind": "api",
+      "summary": "template functions the prompts call",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "papyrus_util",
+            "get_nearby_npc_list",
+            "has_line_of_sight",
+            "is_plugin_loaded",
+            "decnpc",
+            "distance_between",
+            "render_subcomponent",
+            "existsIn",
+            "getstringlist"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-OMNISIGHT-SCENE",
+      "upstream": "skyrimnet",
+      "kind": "extends",
+      "summary": "OmniSight scene capture prompt, which our omnisight_scene submodule extends (place-only rule)",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/library/skyrimnet.base/prompts/omnisight/describe_scene.prompt",
+          "sha256": "1ed0d6d902345f570f12aa9cf0a1834a1c6fcb2060fe4c392d0964a921efc5c9"
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/library/skyrimnet.base/prompts/omnisight/describe_scene.prompt",
+          "symbols": [
+            "render_subcomponent(\"omnisight_scene\""
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-TRIGGERS",
+      "upstream": "skyrimnet",
+      "kind": "api",
+      "summary": "trigger engine: response types, target scopes, audiences our trigger files use",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "direct_narration",
+            "npc_thought",
+            "triggering_actor",
+            "nearby_npcs",
+            "originator",
+            "schemaConditions"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-CHARBIO-RULES",
+      "upstream": "skyrimnet",
+      "kind": "api",
+      "summary": "character_bio submodules must check render_mode in their first 5 lines",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "First 5 lines must contain both 'render_mode'"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-PLUGIN-SETTINGS",
+      "upstream": "skyrimnet",
+      "kind": "api",
+      "summary": "plugin settings schema under settings/ and its field types",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "is not under settings/",
+            "PluginConfig"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-PUBLICAPI-HEADER",
+      "upstream": "skyrimnet-devkit",
+      "kind": "vendored",
+      "summary": "include/skyrimnet/*.h are copies of the dev kit's CppAPI headers",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/CppAPI/PublicAPI.h",
+          "sha256": "4d72372b8d46abc292789d7a18ef5cece82ed3c93327641d3c985a0b3ee6ee10"
+        },
+        {
+          "type": "sha256",
+          "glob": "**/CppAPI/PublicAPIDiaryQuery.h",
+          "sha256": "d4b74c425c8d4bfdd02517b8820c0bc8c7d4292eee9bb76b4aa34a89b59de480"
+        },
+        {
+          "type": "sha256",
+          "glob": "**/CppAPI/PublicAPIMemoryQuery.h",
+          "sha256": "bb6b0b11f8e3bc5d749f70a961a9258fd357c547fb3c8bc5fc0ded81e8b025f2"
+        }
+      ]
+    },
+    {
+      "label": "OSTIMNET-SCENES",
+      "upstream": "ostimnet",
+      "kind": "reads",
+      "summary": "ostimnet_active_scenes / ostimnet_actor_scene decorators and the scene fields the prompts read",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/TT_OStimNet.esp"
+        },
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/OStimNet.dll",
+          "symbols": [
+            "ostimnet_active_scenes",
+            "ostimnet_actor_scene",
+            "mainActorNames",
+            "secondaryActorNames",
+            "isSexual"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DED-CUM-BIO-0175",
+      "upstream": "ded",
+      "kind": "override",
+      "summary": "we replace DeD's character_bio 0175 (same path) with a sight/scene-gated copy",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/external/regalrascal.cum/prompts/submodules/character_bio/0175_ded_cum.prompt",
+          "sha256": "b847a2b89ab5f7dad10549396e48d60aafb8107c757e20ed6f8196bc654883c0"
+        }
+      ]
+    },
+    {
+      "label": "DED-CUM-DISPOSITION-0520",
+      "upstream": "ded",
+      "kind": "override",
+      "summary": "we replace DeD's user_final_instructions 0520 (same path)",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/external/regalrascal.cum/prompts/submodules/user_final_instructions/0520_ded_cum_disposition.prompt",
+          "sha256": "a4cb1d5c53b5032299d964028d322a1f816cd9a5fb170b23895962b849e034b1"
+        }
+      ]
+    },
+    {
+      "label": "DED-CUM-NARRATION",
+      "upstream": "ded",
+      "kind": "override",
+      "summary": "we replace DeD's sdb_cum_ambient_narr trigger (same name)",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/external/regalrascal.cum/triggers/sdb_cum_ambient_narr.yaml",
+          "sha256": "2ae2757eebc4fee9d45817ed7f8061d5899b69205e8fcd4f709e2ed45b1506de"
+        }
+      ]
+    },
+    {
+      "label": "DED-CUM-DATA",
+      "upstream": "ded",
+      "kind": "reads",
+      "summary": "DeD's per-actor cum list, its decorators and their fields",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/Scripts/Source/SNBaka_CumDetectionModule.psc",
+          "symbols": [
+            "\"DeD_Cum_Locations\"",
+            "\"SNBaka.CumMarked\"",
+            "\"get_ded_cum\"",
+            "\"get_ded_cum_any\"",
+            "wearer_name",
+            "freshness_s",
+            "sdb_cum_ambient_narr",
+            "Function _ClearActor"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DED-SETTINGS",
+      "upstream": "ded",
+      "kind": "reads",
+      "summary": "DeD's MCM toggles kept as global StorageUtil keys",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/Scripts/Source/DeD_*Host.psc",
+          "symbols": [
+            "\"DeD.fw.enabled\"",
+            "\"DeD.Cum.Detection\"",
+            "\"DeD.Cum.FollowUp\""
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DED-FILES",
+      "upstream": "ded",
+      "kind": "detects",
+      "summary": "plugin and DLL names the DLL detects",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/DeD_Cum.esp"
+        },
+        {
+          "type": "exists",
+          "glob": "**/SKSE/Plugins/DeDService.dll"
+        }
+      ]
+    },
+    {
+      "label": "FMR-STORAGE",
+      "upstream": "fmr",
+      "kind": "reads",
+      "summary": "_JSW_BB_Storage arrays the DLL reads",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/Fertility Mode.esm"
+        },
+        {
+          "type": "binary-symbols",
+          "glob": "**/scripts/_JSW_BB_Storage.pex",
+          "symbols": [
+            "TrackedActors",
+            "ActorDead",
+            "LastGameHours",
+            "LastGameHoursDelta",
+            "LastOvulation",
+            "LastConception",
+            "LastBirth",
+            "CurrentFather",
+            "CurrentFatherRef"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "FMR-GLOBALS",
+      "upstream": "fmr",
+      "kind": "reads",
+      "summary": "FMR settings globals (pregnancy length, recovery, cycle windows)",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/scripts/_JSW_BB_*.pex",
+          "symbols": [
+            "PregnancyDuration",
+            "RecoveryDuration",
+            "CycleDuration",
+            "MenstruationBegin",
+            "MenstruationEnd",
+            "OvulationBegin",
+            "OvulationEnd",
+            "_JSW_BB_Utility",
+            "_JSW_BB_ConfigQuestScript"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SA-FERTILITY-BIO-0250",
+      "upstream": "severactions",
+      "kind": "override",
+      "summary": "we replace SeverActions' fertility character_bio 0250 (same path) with natural staging",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/external/severause.severactions/prompts/submodules/character_bio/0250_severactions_fertility.prompt",
+          "sha256": "1325b7457a314034ad7d5bd3c3749cf90c9d8698ae74539e9453e062d9efe5f5"
+        }
+      ]
+    },
+    {
+      "label": "SA-FILES",
+      "upstream": "severactions",
+      "kind": "detects",
+      "summary": "plugin name the DLL detects",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/SeverActions.esp"
+        }
+      ]
+    },
+    {
+      "label": "MARAS-REL-0010",
+      "upstream": "maras",
+      "kind": "override",
+      "summary": "we replace MARAS's maras_relations 0010 pregnancy text (same path) with natural timing",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/external/tetherball88.maras/prompts/submodules/maras_relations/0010_pregnancy.prompt",
+          "sha256": "31a8a513824ec13b56b3fe5d6326edfa83603aed501c01b8432d7a956c597747"
+        }
+      ]
+    },
+    {
+      "label": "MARAS-REL-PARENT",
+      "upstream": "maras",
+      "kind": "extends",
+      "summary": "MARAS's character_bio 0602 renders the maras_relations submodule our 0010 lives in",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/external/tetherball88.maras/prompts/submodules/character_bio/0602_maras_relations.prompt",
+          "sha256": "e279fff1d30887d87d876e4baa93abe036e3c0399997958b3dcce088db38424f"
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/external/tetherball88.maras/prompts/submodules/character_bio/0602_maras_relations.prompt",
+          "symbols": [
+            "render_subcomponent(\"maras_relations\", render_mode)"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MARAS-PROFILE",
+      "upstream": "maras",
+      "kind": "reads",
+      "summary": "ttm_npc_relationship_profile fields and roles our 0010 reads",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/MARAS.dll",
+          "symbols": [
+            "ttm_npc_relationship_profile",
+            "ttm_is_registered",
+            "is_pregnant",
+            "is_pregnancy_secret_for_partner",
+            "is_secret_for_partner",
+            "is_secret_for_bio_father",
+            "expecting_pregnancies",
+            "bio_father",
+            "mother_partner",
+            "partner_bio_father",
+            "presumed_father_unaware",
+            "partner_knows_truth",
+            "bio_father_knows"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MARAS-EVENT-SCHEMA",
+      "upstream": "maras",
+      "kind": "mirrors",
+      "summary": "the DLL re-registers MARAS's ttm_event schema with the same fields (announcement hidden)",
+      "checks": [
+        {
+          "type": "regex-set",
+          "glob": "**/Scripts/Source/TTM_MainController.psc",
+          "regex": "\\\\\"name\\\\\": \\\\\"(\\w+)\\\\\"",
+          "values": [
+            "affairPartner",
+            "affectionDirection",
+            "affectionLevel",
+            "bioFather",
+            "cheater",
+            "child",
+            "declinedAction",
+            "gender",
+            "initiator",
+            "isDemoted",
+            "isOpen",
+            "isWalkIn",
+            "mother",
+            "msg",
+            "newStatus",
+            "parentA",
+            "parentB",
+            "partner",
+            "paternityOutcome",
+            "presumedFather",
+            "reason",
+            "relation",
+            "resolution",
+            "skipTrigger",
+            "speaker",
+            "target",
+            "trainingLocation",
+            "type",
+            "victim"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/Scripts/Source/TTM_MainController.psc",
+          "symbols": [
+            "RegisterEventSchema(\"ttm_event\"",
+            "{\\\"recent_events\\\":\\\"{{msg}}\\\"",
+            "RegisterSkyrimNetEventSchema()"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MARAS-ANNOUNCE",
+      "upstream": "maras",
+      "kind": "override",
+      "summary": "we replace MARAS's ttm_pregnancy_announced trigger (same name); the event type name the DLL hides",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/external/tetherball88.maras/triggers/ttm_pregnancy_announced.yaml",
+          "sha256": "5315376fc51152f212713264d824dd629ab69d37c5cece77aef39d9b545e260b"
+        },
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/MARAS.dll",
+          "symbols": [
+            "ttm_pregnancy_announced"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "MARAS-FILES",
+      "upstream": "maras",
+      "kind": "detects",
+      "summary": "plugin and DLL names the DLL detects",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/TT_MARAS.esp"
+        },
+        {
+          "type": "exists",
+          "glob": "**/SKSE/Plugins/MARAS.dll"
+        }
+      ]
+    }
+  ]
+}

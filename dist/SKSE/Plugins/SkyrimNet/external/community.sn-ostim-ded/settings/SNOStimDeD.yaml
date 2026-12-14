@@ -1,7 +1,8 @@
+# Upstream: SNX:SN-PLUGIN-SETTINGS (see compat/upstream.json)
 plugin:
   name: "SNOStimDeD"
   version: "1.0.0"
-  description: "SkyrimNet OStim and DeD Integration. OStimNet and Delectatio et Dominium (DeD) are detected on their own: a part whose mod is missing stays off, and nothing else is needed. What was found is shown once per session when a save loads, and is in SKSE/SNOStimDeD.log."
+  description: "SNSextras: OmniSight OStim scenes, DeD cum comments that respect sight and scenes, and natural pregnancy awareness. OStimNet, Delectatio et Dominium, Fertility Mode Reloaded, SeverActions and M.A.R.A.S are detected on their own: a part whose mod is missing stays off, and nothing but SkyrimNet is needed. What was found is shown once per session when a save loads, and is in SKSE/SNOStimDeD.log."
 
 schema:
   fields:
@@ -38,6 +39,78 @@ schema:
       description: "Nobody comments on someone's cum while that person is in an OStim scene; OStimNet's own onlooker reactions cover the scene itself."
       defaultValue: true
       category: "DeD cum comments"
+
+    # Natural pregnancy (needs Fertility Mode Reloaded; turn the whole part off by turning off the
+    # "SNSextras Natural Pregnancy" plugin on SkyrimNet's Installed Plugins page)
+    - name: "First signs she cannot explain (% of the pregnancy)"
+      path: "pregnancy.signsAt"
+      type: "int"
+      description: "From this share of Fertility Mode's pregnancy length, her bleeding is late and she is tired, tender and queasy, without knowing why. Before it, nothing at all. 6% is about when a real pregnancy's first bleeding would be missed."
+      defaultValue: 6
+      min: 0
+      max: 100
+      category: "Natural pregnancy"
+    - name: "She starts to wonder (% of the pregnancy)"
+      path: "pregnancy.suspectAt"
+      type: "int"
+      description: "From here her bleeding has failed twice and the sickness keeps coming: she wonders whether she is with child, privately, but is not sure. Never earlier than the first signs."
+      defaultValue: 15
+      min: 0
+      max: 100
+      category: "Natural pregnancy"
+    - name: "She is sure (% of the pregnancy)"
+      path: "pregnancy.knowsAt"
+      type: "int"
+      description: "From here she knows she is with child, and paternity is shown as set below. Never earlier than the suspicion."
+      defaultValue: 30
+      min: 0
+      max: 100
+      category: "Natural pregnancy"
+    - name: "Others can see it (% of the pregnancy)"
+      path: "pregnancy.showsAt"
+      type: "int"
+      description: "From here her belly shows: other characters notice she is pregnant, and her partner learns it if he has not been told."
+      defaultValue: 45
+      min: 0
+      max: 100
+      category: "Natural pregnancy"
+    - name: "Paternity once she is sure"
+      path: "pregnancy.paternity"
+      type: "select"
+      description: "unnamed: she works it out from whom she lay with and when. suspected: she is told the man she lay with around then, and that she cannot be certain if there were others. named: the father is stated."
+      defaultValue: "suspected"
+      options:
+        - unnamed
+        - suspected
+        - named
+      category: "Natural pregnancy"
+    - name: "Her partner and the father learn of it"
+      path: "pregnancy.partnerLearns"
+      type: "select"
+      description: "when it shows: only then, unless she tells them in conversation. when she knows: as soon as she is sure, unless M.A.R.A.S has her keeping it secret."
+      defaultValue: "when it shows"
+      options:
+        - when it shows
+        - when she knows
+      category: "Natural pregnancy"
+    - name: "Private thoughts when she wonders and when she is sure"
+      path: "pregnancy.thoughts"
+      type: "bool"
+      description: "A thought only she has, at each of those two moments, if she is nearby when it happens (otherwise the next time she is)."
+      defaultValue: true
+      category: "Natural pregnancy"
+    - name: "Cycle notes"
+      path: "pregnancy.cycleNotes"
+      type: "bool"
+      description: "When she is not pregnant: a private, minor background note on her monthly cycle (bleeding, due soon, feeling well), never kept in memories."
+      defaultValue: true
+      category: "Natural pregnancy"
+    - name: "Hold back M.A.R.A.S's announcement at conception"
+      path: "pregnancy.holdMarasAnnouncement"
+      type: "bool"
+      description: "M.A.R.A.S announces 'she is surprised to discover she is expecting a child with ...' at conception. With this on, that event shows as nothing in anyone's history or memories and draws no reaction. Takes effect at the next save load."
+      defaultValue: true
+      category: "Natural pregnancy"
 
     # General
     - name: "Show what was detected when a save loads"

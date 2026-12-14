@@ -1,7 +1,8 @@
-# SNSextras: SkyrimNet OStim and DeD Integration
+# SNSextras: SkyrimNet extras
 
-A SkyrimNet plugin with a small SKSE DLL (`SNOStimDeD.dll`). It adds two things and needs only SkyrimNet: OStimNet and
-Delectatio et Dominium (DeD) are detected on their own, and a part whose mod is missing stays off.
+SkyrimNet plugins with a small SKSE DLL (`SNOStimDeD.dll`, C++ only, no Papyrus scripts). It needs only SkyrimNet.
+OStimNet, Delectatio et Dominium (DeD), Fertility Mode Reloaded (FMR), SeverActions and M.A.R.A.S are detected on
+their own, and a part whose mod is missing stays off.
 
 - **OmniSight OStim scenes.** While OStimNet reports an OStim scene the player is in, can see, or is near (about
   20 m), OmniSight scene captures describe the scene and its participants explicitly instead of the place alone.
@@ -10,20 +11,36 @@ Delectatio et Dominium (DeD) are detected on their own, and a part whose mod is 
 - **DeD cum comments that respect sight and scenes.** DeD tells every NPC in the same cell about a cum-marked
   person. This plugin replaces three files of DeD's cum module so the facts, and the comments, only reach NPCs who
   can see the marked person, and not while either of them is in an OStim scene.
+- **Natural pregnancy awareness.** With Fertility Mode Reloaded, a pregnant NPC finds out the way people do:
+  - at first, nothing;
+  - then signs she cannot explain (late bleeding, tiredness, tender breasts, queasiness);
+  - then a private suspicion, then certainty;
+  - later a rounding belly, the child moving, and late pregnancy.
+
+  Each step is a share of FMR's own pregnancy length. Paternity is not stated outright unless you choose so. Other
+  characters notice once it shows. This replaces SeverActions' fertility bio and M.A.R.A.S's pregnancy text, which
+  state the pregnancy and the father the moment FMR records a conception. It also holds back M.A.R.A.S's
+  conception-time announcement.
 
 ## Requirements
 
 - SkyrimNet 1.4.2 or later (Beta 25 plugin layout), with SKSE and Address Library.
 - Optional: OStimNet 2.10 or later (OStim scenes).
 - Optional: Delectatio et Dominium 0.7 or later with its cum module (DeD_Cum.esp and DeDService.dll).
+- Optional: Fertility Mode Reloaded 1.0.7 or later (natural pregnancy), with SeverActions and M.A.R.A.S optional.
 
 ## Install
 
-Install the release zip with Mod Organizer 2 like any mod. It holds `SKSE/Plugins/SNOStimDeD.dll` and the SkyrimNet
-plugin folder `SKSE/Plugins/SkyrimNet/external/community.sn-ostim-ded/`.
+Install the release zip with Mod Organizer 2 like any mod. It holds `SKSE/Plugins/SNOStimDeD.dll` and two SkyrimNet
+plugin folders:
+- `community.sn-ostim-ded` ("SNSextras": OmniSight, DeD cum comments, and the settings page);
+- `community.sn-natural-pregnancy` ("SNSextras Natural Pregnancy").
 
-- SkyrimNet places a newly installed plugin at the top of its plugin order. Keep it above **DeD Cum**
-  (`regalrascal.cum`): its three DeD files only apply from above it.
+- SkyrimNet places a newly installed plugin at the top of its plugin order. Keep SNSextras above **DeD Cum**
+  (`regalrascal.cum`), and SNSextras Natural Pregnancy above **SeverActions** and **M.A.R.A.S**: the files they
+  replace only apply from above.
+- To turn natural pregnancy off, turn the SNSextras Natural Pregnancy plugin off on SkyrimNet's Installed Plugins
+  page. SeverActions' and M.A.R.A.S's own pregnancy text then applies again.
 - It replaces the earlier stand-alone "OmniSight OStim" port and "DeD Cum - Sight and Scene Patch". Remove those.
 
 ## Settings
@@ -37,6 +54,15 @@ SkyrimNet dashboard, **Settings > Plugins > SNOStimDeD**:
 | Only NPCs who can see the marked person | on | Line of sight between the NPC and the marked person. |
 | Not while the commenting NPC is in a scene | on | An NPC in an OStim scene gets no cum facts about others. |
 | Not while the marked person is in a scene | on | Nobody comments on someone mid-scene. |
+| First signs she cannot explain | 6% | Share of FMR's pregnancy length. Before it, nothing at all. |
+| She starts to wonder | 15% | A private suspicion. |
+| She is sure | 30% | Paternity is shown as set below. |
+| Others can see it | 45% | Others notice; her partner learns it if he has not been told. |
+| Paternity once she is sure | suspected | `unnamed`: she works it out herself. `suspected`: the man she lay with around then, without certainty. `named`: the father is stated. |
+| Her partner and the father learn of it | when it shows | Or `when she knows`. |
+| Private thoughts when she wonders and when she is sure | on | A thought only she has. |
+| Cycle notes | on | A private background note on her cycle when she is not pregnant. |
+| Hold back M.A.R.A.S's announcement at conception | on | The announcement shows as nothing anywhere and draws no reaction. |
 | Show what was detected when a save loads | on | One notification per session. |
 
 With all three DeD settings off, DeD's own behaviour and wording are used unchanged.
@@ -44,13 +70,29 @@ With all three DeD settings off, DeD's own behaviour and wording are used unchan
 ## Detection
 
 At start-up the DLL checks for `OStim.esp`, `TT_OStimNet.esp`, `OStimNet.dll`, `DeD_Framework.esp`, `DeD_Cum.esp`,
-`DeD_FHU.esp`, `DeD_SlaveTats.esp` and `DeDService.dll`. After a save loads, and whenever the Journal menu (MCM)
+`DeD_FHU.esp`, `DeD_SlaveTats.esp`, `DeDService.dll`, `Fertility Mode.esm`, `SeverActions.esp`, `TT_MARAS.esp` and
+`MARAS.dll`. After a save loads, and whenever the Journal menu (MCM)
 closes, it reads DeD's own toggles: the master switch, cum detection, and Follow-up Prompt (the narration that makes
 NPCs comment only runs while Follow-up Prompt is on).
 
 - **Notification:** once per session, for example `SN OStim+DeD: OStimNet found. DeD cum found (Follow-up Prompt off).`
 - **Log:** `My Games/Skyrim Special Edition/SKSE/SNOStimDeD.log`.
-- **Decorator:** `snod_state(player.UUID)` returns the settings and everything detected, as JSON.
+- **Decorators:** `snod_state(player.UUID)` returns the settings and everything detected, as JSON.
+  `snod_pregnancy(uuid)` returns a woman's staged pregnancy: stage, whether it shows, the child moving, late
+  pregnancy, recovery and cycle.
+
+### How natural pregnancy works
+
+The DLL reads FMR's tracking data (`_JSW_BB_Storage`) and settings globals straight from the Papyrus VM's memory every
+10 seconds. No Papyrus code runs. Progress is the time since conception divided by FMR's `PregnancyDuration`, and the
+settings place the stages on that scale.
+
+When a woman who is nearby reaches "she wonders" or "she is sure", the DLL registers a private `snod_pregnancy` event,
+perceived by her alone. Two triggers turn it into a thought only she has.
+
+M.A.R.A.S re-registers its `ttm_event` event format on every load. Shortly after each load the DLL registers it again,
+with the same fields and a format that renders the conception announcement as nothing, in scene context, event
+history and memories.
 
 ### Why a DLL
 
@@ -73,6 +115,12 @@ The plugin replaces these files of DeD's cum module (`regalrascal.cum`):
 Limits: DeD also sends a plain "Nearby characters notice ..." event every minute to everyone nearby; that one is not
 covered. The bio check looks at the marked person DeD picks (the nearest one in the cell).
 
+## Maintenance
+
+`compat/` tracks every point where SNSextras depends on another mod, with labels (`SNX:...`) in the code. When
+SkyrimNet, OStimNet, DeD, FMR, SeverActions or M.A.R.A.S update, `compat/check.py` reports what changed and which files
+to revisit; see `compat/README.md`. `tests/prompts/` renders every prompt in many situations; see its README.
+
 ## Building
 
 GitHub Actions builds the DLL on Windows (MSVC, CommonLibSSE-NG from the pinned overlay port in `ports/`, vcpkg) and
@@ -85,3 +133,5 @@ workflow with a version such as `v1.0.0`, or push a `v*` tag.
 - SkyrimNet plugin API headers (`include/skyrimnet/`): MIT, Fateless.Ai, see `include/skyrimnet/LICENSE-SkyrimNet-API.txt`.
 - Delectatio et Dominium: the three replaced DeD files are modified copies of DeD's, MIT, see `THIRD-PARTY-NOTICES.md`.
 - OmniSight OStim scene prompt: based on Severause's Omnisight_Ostim prompt.
+- SeverActions and M.A.R.A.S: the natural-pregnancy files that replace theirs are written from scratch. They use
+  only these mods' data (decorators, PapyrusUtil keys, event fields) and contain none of their text.

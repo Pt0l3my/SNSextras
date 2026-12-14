@@ -6,7 +6,8 @@
    an OStimNet scene (dedCum.blockCommenterInScene); the marked person DeD names, found among the player and the
    nearby NPCs by name and still carrying DeD's per-actor DeD_Cum_Locations list, must not be in one either
    (dedCum.blockMarkedInScene) and must be in the character's line of sight (dedCum.requireSight). With all three
-   settings off, DeD's behaviour is unchanged. #}
+   settings off, DeD's behaviour is unchanged.
+   Upstream: SNX:DED-CUM-BIO-0175 SNX:DED-CUM-DATA SNX:SN-CHARBIO-RULES SNX:SN-TEMPLATE-FUNCS SNX:OSTIMNET-SCENES (see compat/upstream.json) #}
 {% if actorUUID and actorUUID != 0 %}
 {% set cum = get_ded_cum(actorUUID) %}
 {% if cum and cum.present %}

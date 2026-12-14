@@ -41,6 +41,13 @@ headers, MIT licensed by Fateless.Ai; see `include/skyrimnet/LICENSE-SkyrimNet-A
 
 Built from MinLL/CommonLibVR (MIT) through the pinned overlay port in `ports/commonlibsse-ng`.
 
+## SeverActions and M.A.R.A.S
+
+`community.sn-natural-pregnancy` replaces `0250_severactions_fertility.prompt` (SeverActions) and
+`maras_relations/0010_pregnancy.prompt` and `triggers/ttm_pregnancy_announced.yaml` (M.A.R.A.S) with files written
+from scratch. They use these mods' data (decorator names and fields, event fields) and contain none of their text.
+For interoperability, `src/Fertility.cpp` lists the field names of M.A.R.A.S's `ttm_event` event type.
+
 ## OmniSight OStim scene prompt
 
 `prompts/submodules/omnisight_scene/0105_ostim_scene.prompt` is based on Severause's Omnisight_Ostim prompt.

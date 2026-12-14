@@ -1,11 +1,15 @@
-SkyrimNet OStim and DeD Integration 1.0.0. One MO2 mod: a SkyrimNet plugin plus a small SKSE DLL. Needs only SkyrimNet 1.4.2 or later; OStimNet and Delectatio et Dominium are detected on their own.
+SNSextras 1.1.0. One MO2 mod: SkyrimNet plugins plus a small SKSE DLL (C++ only, no Papyrus scripts). Needs only SkyrimNet 1.4.2 or later; OStimNet, Delectatio et Dominium, Fertility Mode Reloaded, SeverActions and M.A.R.A.S are detected on their own.
 
-**What it does**
-- OmniSight scene captures describe an active OStim scene (via OStimNet) the player is in, can see, or is near, with DeD's cum marks when DeD's cum module is installed.
-- DeD's cum facts and comments only reach NPCs who can see the marked person, and not while either is in an OStim scene.
+**New: natural pregnancy awareness (SNSextras Natural Pregnancy, needs Fertility Mode Reloaded)**
+- A pregnant NPC no longer knows the moment FMR records a conception. First nothing, then signs she cannot explain, then a private suspicion, then certainty, then a rounding belly, the child moving and late pregnancy, each as a share of FMR's own pregnancy length.
+- Paternity: not named, the man she lay with around then (default), or named outright.
+- Others notice once it shows; her partner and the father once it shows or once she is sure (setting).
+- A private thought, only hers, when she starts to wonder and when she is sure.
+- Replaces SeverActions' fertility bio and M.A.R.A.S's pregnancy relations text, and holds back M.A.R.A.S's conception-time announcement (it renders as nothing in anyone's history or memories).
+- Nine new settings under Settings > Plugins > SNOStimDeD. Turn the SNSextras Natural Pregnancy plugin off on SkyrimNet's Installed Plugins page to get SeverActions' and M.A.R.A.S's own text back.
 
-**Settings:** SkyrimNet dashboard, Settings > Plugins > SNOStimDeD. Each part can be switched off; with the three DeD checks off, DeD behaves as it does on its own.
+**Also**
+- The settings plugin is now titled SNSextras; the load notice adds a line about Fertility Mode when it is installed.
+- `compat/` tracks every point where SNSextras depends on another mod, with a check script for new upstream releases; `tests/prompts/` renders every prompt in many situations.
 
-**Detection:** a notification once per session says what was found and flags a DeD toggle that keeps a feature idle (for example Follow-up Prompt off). Details are in SKSE/SNOStimDeD.log.
-
-**Install:** keep this plugin above DeD Cum in SkyrimNet's plugin order. It replaces the earlier stand-alone OmniSight OStim port and DeD Cum sight patch; remove those.
+**Install:** update over 1.0.0. Keep SNSextras above DeD Cum, and SNSextras Natural Pregnancy above SeverActions and M.A.R.A.S, in SkyrimNet's plugin order.

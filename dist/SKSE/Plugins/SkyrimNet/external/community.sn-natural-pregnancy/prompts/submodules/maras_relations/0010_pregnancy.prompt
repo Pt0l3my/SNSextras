@@ -1,0 +1,82 @@
+{# SNSextras natural pregnancy (relationships). Replaces MARAS's pregnancy relations file of the same path, so keep
+   SNSextras Natural Pregnancy above M.A.R.A.S in SkyrimNet's plugin order. MARAS's facts (her partner, the biological
+   father, who has been told) are kept and timed to what each person could know: the mother only once she is sure of
+   it, her partner and the father once it shows (or once she is sure, per pregnancy.partnerLearns), everyone else once
+   it shows. Paternity follows pregnancy.paternity. A pregnancy Fertility Mode does not track keeps MARAS's timing.
+   Upstream: SNX:MARAS-REL-0010 SNX:MARAS-REL-PARENT SNX:MARAS-PROFILE SNX:SN-TEMPLATE-FUNCS (see compat/upstream.json) #}
+{% if ttm_is_registered(actorUUID) %}
+{% set _n = decnpc(actorUUID).name %}
+{% set profile = ttm_npc_relationship_profile(actorUUID) %}
+{% set _st = snod_state(player.UUID).settings %}
+{% if existsIn(profile, "is_pregnant") and profile.is_pregnant %}
+{% set preg = profile.pregnancy %}
+{% set _p = snod_pregnancy(actorUUID) %}
+{% set _staged = _p.tracked and _p.pregnant %}
+{% set _hiddenEarly = existsIn(preg, "is_pregnancy_secret_for_partner") and preg.is_pregnancy_secret_for_partner %}
+{% set _knows = true %}
+{% set _shows = not _hiddenEarly %}
+{% if _staged %}{% set _knows = _p.stage == "knows" %}{% set _shows = _p.shows %}{% endif %}
+{% if render_mode == "dialogue_target" %}
+{% if _shows %}
+## {{ _n }}'s pregnancy
+{{ _n }} is visibly pregnant.
+{% endif %}
+{% elif _knows %}
+{% set _bio = "" %}
+{% if existsIn(preg, "bio_father") and existsIn(preg.bio_father, "name") and preg.bio_father.name != "Unknown" %}{% set _bio = preg.bio_father.name %}{% endif %}
+{% if _bio == "" and _staged %}{% set _bio = _p.father %}{% endif %}
+{% set _partner = "" %}
+{% if existsIn(preg, "mother_partner") and existsIn(preg.mother_partner, "name") and preg.mother_partner.name != "" %}{% set _partner = preg.mother_partner.name %}{% endif %}
+{% set _mode = _st.pregPaternity %}
+{% if not _staged %}{% set _mode = "named" %}{% endif %}
+{% set _secretForPartner = existsIn(preg, "is_secret_for_partner") and preg.is_secret_for_partner %}
+{% set _secretForBio = existsIn(preg, "is_secret_for_bio_father") and preg.is_secret_for_bio_father %}
+## {{ _n }}'s pregnancy
+{{ _n }} is pregnant.
+{% if _bio != "" and _mode == "named" %}The father is {{ _bio }}.
+{% elif _bio != "" and _mode == "suspected" %}Counting back, it would have begun around the time she lay with {{ _bio }}; if there were other men around then, she cannot be certain.
+{% else %}Who the father is, she can only work out from whom she lay with, and when.
+{% endif %}
+{% if _partner != "" %}
+{% set _partnerKnows = not _hiddenEarly %}
+{% if _staged %}{% set _partnerKnows = _shows or (not _hiddenEarly and _st.pregPartnerLearns == "knows") %}{% endif %}
+{% if _partnerKnows %}Her partner {{ _partner }} knows she is with child{% if _mode != "unnamed" and _bio != "" and _partner != _bio %}{% if _secretForPartner %}{{ " and believes it is his" }}{% else %}{{ ", and knows " + _bio + " is the father" }}{% endif %}{% endif %}.
+{% else %}Her partner {{ _partner }} does not know yet; unless she tells him, he will find out once it shows.
+{% endif %}
+{% endif %}
+{% if _mode == "named" and _bio != "" and _bio != _partner and _secretForBio %}{{ _bio }} has not been told he is the father.
+{% endif %}
+{% endif %}
+{% endif %}
+{% if render_mode != "dialogue_target" and existsIn(profile, "expecting_pregnancies") and length(profile.expecting_pregnancies) > 0 %}
+{% set _lines = [] %}
+{% for exp in profile.expecting_pregnancies %}
+{% set _m = exp.mother.name %}
+{% set _mk = true %}
+{% if existsIn(exp.mother, "uuid") %}
+{% set _mp = snod_pregnancy(exp.mother.uuid) %}
+{% if _mp.tracked and _mp.pregnant %}
+{% set _mk = _mp.shows or (_st.pregPartnerLearns == "knows" and _mp.stage == "knows" and not (existsIn(exp, "is_pregnancy_secret_for_partner") and exp.is_pregnancy_secret_for_partner)) %}
+{% endif %}
+{% endif %}
+{% if _mk %}
+{% if exp.role == "partner_bio_father" or exp.role == "presumed_father_unaware" %}
+{% set _lines = append(_lines, _m + ", " + _n + "'s partner, is with child, and he takes it to be his.") %}
+{% elif exp.role == "partner_knows_truth" %}
+{% set _lines = append(_lines, _m + ", " + _n + "'s partner, is with child by another man, and he knows it.") %}
+{% elif exp.role == "bio_father_knows" %}
+{% if existsIn(exp, "mother_partner") and existsIn(exp.mother_partner, "name") and exp.mother_partner.name != "" %}
+{% set _lines = append(_lines, _m + " is with child, and " + _n + " knows it is his; " + exp.mother_partner.name + " is her partner.") %}
+{% else %}
+{% set _lines = append(_lines, _m + " is with child, and " + _n + " knows it is his.") %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if length(_lines) > 0 %}
+## Expecting a child
+{% for _l in _lines %}{{ _l }}
+{% endfor %}
+{% endif %}
+{% endif %}
+{% endif %}

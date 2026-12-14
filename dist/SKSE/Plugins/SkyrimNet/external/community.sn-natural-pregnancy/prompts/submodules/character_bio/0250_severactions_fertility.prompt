@@ -1,0 +1,50 @@
+{% if render_mode == "full" or render_mode == "thoughts" or render_mode == "transform" or render_mode == "dialogue_target" %}
+{# SNSextras natural pregnancy (body and cycle). Replaces SeverActions' fertility bio file of the same path, so keep
+   SNSextras Natural Pregnancy above SeverActions in SkyrimNet's plugin order; it also works with Fertility Mode
+   Reloaded alone. snod_pregnancy (SNSextras DLL) reads FMR and stages a pregnancy, as a share of FMR's own pregnancy
+   length, into what she could notice herself: first signs she cannot explain, then a suspicion, then certainty. Other
+   people only notice once it shows. Paternity follows Settings > Plugins > SNOStimDeD (pregnancy.paternity).
+   Upstream: SNX:SA-FERTILITY-BIO-0250 SNX:SN-CHARBIO-RULES SNX:SN-TEMPLATE-FUNCS (see compat/upstream.json) #}
+{% set _p = snod_pregnancy(actorUUID) %}
+{% if _p.tracked %}
+{% set _st = snod_state(player.UUID).settings %}
+{% set _n = decnpc(actorUUID).name %}
+{% if render_mode == "dialogue_target" %}
+{% if _p.pregnant and _p.shows %}
+## {{ _n }}'s condition
+{% if _p.heavy %}{{ _n }} is heavily pregnant; she moves carefully and tires quickly.{% else %}{{ _n }} is visibly with child: her belly has rounded.{% endif %}
+{% elif _p.pregnant and _p.stage == "suspects" %}
+{{ _n }} looks a little pale and tired lately, nothing an observer could name.
+{% elif _p.recovery %}
+{{ _n }} looks worn out and moves carefully; she gave birth not long ago.
+{% endif %}
+{% else %}
+{% if _p.pregnant and _p.stage != "none" %}
+## How {{ _n }}'s body feels lately
+{% if _p.stage == "signs" %}
+{{ _n }}'s monthly bleeding is late, she tires more easily than usual, her breasts feel tender and some smells turn her stomach. She does not know why. Strain, a bad meal, a chill or nothing at all could explain it, and she reads it as her own life and experience suggest.
+{% elif _p.stage == "suspects" %}
+{{ _n }}'s bleeding has failed to come a second time, queasiness comes in waves, worst in the mornings and around strong smells, and she is often tired. She has begun to wonder whether she might be with child, but she is not sure, and the thought stays private unless she chooses to share it.
+{% else %}
+{{ _n }} is with child; she is sure of it now.
+{% if _p.due %}The birth is close: the child sits low and heavy, and her body is readying itself.
+{% elif _p.heavy %}Her belly is large and heavy. Her back aches, her ankles swell, she is short of breath and sleeps badly, and the child kicks hard at odd moments.
+{% elif _p.moving %}Her belly is clearly rounded, her energy has come back, and she can feel the child moving inside her.
+{% elif _p.shows %}Her belly has begun to round; people who see her can tell.
+{% else %}Her belly does not show yet: no one can tell unless she says so. The sickness and tiredness come and go.
+{% endif %}
+{% if _st.pregPaternity == "named" and _p.father != "" %}The father is {{ _p.father }}.
+{% elif _st.pregPaternity == "suspected" and _p.father != "" %}Counting back, it would have begun around the time she lay with {{ _p.father }}; if there were other men around then, she cannot be certain which of them is the father.
+{% else %}Who the father is, she can only work out from whom she lay with, and when.
+{% endif %}
+How she feels about it, and whom she tells, depend on who she is and how it happened. It is part of her life, not the whole of it: her personality, work and relationships still lead.
+{% endif %}
+{% elif _p.recovery %}
+## Recovering from childbirth
+{{ _n }} gave birth not long ago. Her body is sore and still healing, her breasts are heavy with milk, and she is short of sleep.
+{% elif _st.pregCycleNotes and _p.cycle != "" %}
+(Private background, minor: {% if _p.cycle == "menstruating" %}{{ _n }} is in her monthly bleeding, which she manages privately; at most it leaves her a little tired{% elif _p.cycle == "pms" %}{{ _n }}'s bleeding is due soon, and she is slightly short on energy and patience{% else %}{{ _n }} feels well and full of energy these days{% endif %}. She does not bring it up, it does not drive her mood or choices, and it never goes into a memory or summary.)
+{% endif %}
+{% endif %}
+{% endif %}
+{% endif %}

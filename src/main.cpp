@@ -1,3 +1,4 @@
+#include "Fertility.h"
 #include "Integration.h"
 
 SKSEPluginInfo(
@@ -18,8 +19,12 @@ namespace
         case SKSE::MessagingInterface::kDataLoaded:
             Integration::OnDataLoaded();
             break;
+        case SKSE::MessagingInterface::kPreLoadGame:
+            Fertility::SetWorldReady(false);
+            break;
         case SKSE::MessagingInterface::kPostLoadGame:
         case SKSE::MessagingInterface::kNewGame:
+            Fertility::SetWorldReady(true);
             Integration::OnGameLoaded();
             break;
         default:

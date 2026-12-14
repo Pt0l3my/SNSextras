@@ -1,5 +1,6 @@
 name: "sdb_cum_ambient_narr"
 description: "DeD Follow-up Prompt narration for the ambient cum cue, limited to NPCs who can see the cum and are not in an OStim scene (settings: SNOStimDeD)"
+# Upstream: SNX:DED-CUM-NARRATION SNX:DED-CUM-DATA SNX:SN-TRIGGERS SNX:SN-TEMPLATE-FUNCS SNX:OSTIMNET-SCENES (see compat/upstream.json)
 
 # Replaces DeD Cum's trigger of the same name (this plugin must sit above DeD Cum).
 # DeD fires the event from a timer with no actor attached, and only while its

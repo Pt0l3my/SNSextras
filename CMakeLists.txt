@@ -8,7 +8,7 @@ if(NOT DEFINED VCPKG_TARGET_TRIPLET)
     set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
 endif()
 
-project(SNOStimDeD VERSION 1.0.0 LANGUAGES CXX)
+project(SNOStimDeD VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,13 +22,14 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(CommonLibSSE CONFIG REQUIRED)
 
 set(PLUGIN_NAME "${PROJECT_NAME}")
-set(PLUGIN_AUTHOR "SkyrimNet OStim and DeD Integration contributors")
-set(RC_DESCRIPTION "SkyrimNet OStim and DeD Integration")
+set(PLUGIN_AUTHOR "SNSextras contributors")
+set(RC_DESCRIPTION "SNSextras: SkyrimNet extras")
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/version.rc @ONLY)
 
 add_library(${PROJECT_NAME} SHARED
     src/main.cpp
     src/Integration.cpp
+    src/Fertility.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/version.rc
 )
 

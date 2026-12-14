@@ -5,7 +5,8 @@
    OStimNet scene (dedCum.blockCommenterInScene); the marked person must not be in one either
    (dedCum.blockMarkedInScene); and the speaker must have line of sight to them (dedCum.requireSight). Marked people
    are found through DeD's own per-actor PapyrusUtil list (DeD_Cum_Locations), read with the built-in papyrus_util,
-   so this works for the player and any nearby NPC. With all three settings off, DeD's original text is used. #}
+   so this works for the player and any nearby NPC. With all three settings off, DeD's original text is used.
+   Upstream: SNX:DED-CUM-DISPOSITION-0520 SNX:DED-CUM-DATA SNX:SN-TEMPLATE-FUNCS SNX:OSTIMNET-SCENES (see compat/upstream.json) #}
 {%- set dedany = get_ded_cum_any(npc.UUID) -%}
 {%- if dedany and dedany.any -%}
 {%- set _st = snod_state(player.UUID).settings -%}
