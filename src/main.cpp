@@ -1,6 +1,7 @@
 #include "Config.h"
 #include "Fertility.h"
 #include "Integration.h"
+#include "Names.h"
 #include "Page.h"
 
 SKSEPluginInfo(
@@ -20,16 +21,19 @@ namespace
         switch (a_msg->type) {
         case SKSE::MessagingInterface::kDataLoaded:
             Config::Load();
+            Names::OnDataLoaded();
             Integration::OnDataLoaded();
             Page::Init();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
             Fertility::SetWorldReady(false);
+            Names::OnPreLoadGame();
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
         case SKSE::MessagingInterface::kNewGame:
             Fertility::SetWorldReady(true);
             Integration::OnGameLoaded();
+            Names::OnGameLoaded();
             break;
         default:
             break;

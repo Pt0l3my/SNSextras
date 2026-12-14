@@ -21,6 +21,9 @@ M.A.R.A.S are detected on their own; each module can be switched off, and a modu
   characters notice once it shows. This replaces SeverActions' fertility bio and M.A.R.A.S's pregnancy text, which
   state the pregnancy and the father the moment FMR records a conception. It also holds back M.A.R.A.S's
   conception-time announcement.
+- **NPC names.** NPCs Names Distributor (NND) leaves an NPC with its generic name for good when anything asks for the
+  name before the NPC has loaded in the world. This module gets NND to name those NPCs as they load and after each save
+  load; names NPCs already have are kept.
 
 ## Requirements
 
@@ -28,6 +31,7 @@ M.A.R.A.S are detected on their own; each module can be switched off, and a modu
 - Optional: OStimNet 2.10 or later (OStim scenes).
 - Optional: Delectatio et Dominium 0.7 or later with its cum module (DeD_Cum.esp and DeDService.dll).
 - Optional: Fertility Mode Reloaded 1.0.7 or later (natural pregnancy), with SeverActions and M.A.R.A.S optional.
+- Optional: NPCs Names Distributor 2.6 or later with a name pack such as Tamrielic Names (NPC names).
 - For the SNSextras page: Magelight UI 0.30.1 or later, or PrismaUI (SkyrimNet needs one of them anyway).
 
 ## Install
@@ -53,7 +57,7 @@ installed. SkyrimNet's own Settings page cannot grey out settings or show live i
   SkyrimNet's dashboard.
 - **Hotkey for the SNSextras page:** opens and closes it in the game. Unset by default.
 
-The page has five tabs:
+The page has six tabs:
 
 - **Overview:** each module with its switch, the mods SNSextras found with their versions (Fertility Mode gives no
   version information), and warnings (an old SNSextras left installed, DeDService.dll missing, DeD's Follow-up Prompt
@@ -61,6 +65,7 @@ The page has five tabs:
 - **OmniSight scenes**, **DeD cum comments**, **Natural pregnancy:** the module's switch at the top, then its
   settings, greyed out while the module is off or its mod is missing. A setting that needs a further mod (DeD's cum
   marks, M.A.R.A.S's announcement) is greyed out on its own when that mod is missing.
+- **NPC names:** the module's switch, its notification setting, how many NPCs it got NND to name, and the latest ones.
 - **General:** the load notice and whether the game pauses while the page is open.
 
 Every change is saved at once, to `Data/SKSE/Plugins/SNSextras.json` (MO2 keeps it in Overwrite), and takes effect
@@ -72,6 +77,7 @@ at once.
 |---|---|---|
 | OmniSight scenes | OStimNet | Scene captures stay as SkyrimNet makes them. |
 | DeD cum comments | DeD's cum module (DeD_Cum.esp and DeDService.dll) | DeD's own behaviour and wording, unchanged. |
+| NPC names | NPCs Names Distributor with a name pack (such as Tamrielic Names) | NND as it is: an NPC it once left nameless stays nameless. |
 | Natural pregnancy | Fertility Mode Reloaded | She knows from conception and the father is named, as SeverActions and M.A.R.A.S have it, and M.A.R.A.S's announcement fires. The texts stay SNSextras' own wording: SeverActions and M.A.R.A.S publish no license, so their text is not copied. |
 
 ### Settings
@@ -93,6 +99,7 @@ at once.
 | Private thoughts at "She wonders" and "She knows" | on | A thought only she has. |
 | Cycle and recovery notes | on | Her own bio mentions her cycle, and her recovery after a birth. |
 | Hold back M.A.R.A.S's conception announcement | on | The announcement shows as nothing anywhere and draws no reaction. Needs M.A.R.A.S. |
+| Notify when a save load names NPCs | on | After a save loads, how many NPCs around you were named. |
 | Load notice | on | One notification per session. |
 | Pause the game while the page is open | on | |
 
@@ -142,6 +149,21 @@ never taken. The prompts here call OStimNet's `ostimnet_active_scenes` and `osti
 `get_ded_cum` and `get_ded_cum_any`, and OStimNet's `ocum_description`. When OStimNet.dll is not loaded, or DeD's cum module cannot register its
 decorators (DeD_Cum.esp or DeDService.dll missing), the DLL registers stand-ins under those names that answer
 "no scene" and "nobody marked". When a mod is present, its own decorators are left alone.
+
+## How NPC names works
+
+NND names an NPC the first time anything asks for its name, from the name list whose keyword the NPC carries (Tamrielic
+Names hands these out through SPID). SPID only gives those keywords when the NPC loads in the world. If NND is asked
+earlier (a mod looking NPCs up by name, an NPC in another cell, NPCs met before the name lists were installed), it finds
+no keyword, stores an empty name in the save, and never tries again (NND 2.6.4 `Distributor.cpp`: it only retries
+when its name lists change, at load time, when most NPCs have no keyword yet).
+
+The DLL checks each NPC whose 3D loads, and every NPC around the player a few seconds after each save load. For an NPC
+that is not unique, carries a name-list keyword, and still shows the game's own name, it calls NND's own form-delete
+handler for that NPC (only NND's, found by its address inside NPCsNamesDistributor.dll), so NND drops the empty entry,
+then asks for the name again, and NND names the NPC with its keyword. Each repair is logged
+(`names: [formID] 'Bandit' -> 'Hrolf [Bandit]'`). NND keeps the new names in the save as it does any other. NPCs that
+already have a name are never touched, and an NPC that NND still cannot name is tried once per load.
 
 ## What the DeD part changes
 

@@ -5,6 +5,7 @@
 
 #include "Config.h"
 #include "Fertility.h"
+#include "Names.h"
 #include "Page.h"
 #include "Versions.h"
 
@@ -152,6 +153,8 @@ namespace
             s.pregCycleNotes = true;
             s.pregHoldMarasAnnouncement = false;
         }
+        s.namesModule = m.value("names", true) && Names::Available();
+        s.namesNotice = s.namesModule && a_raw["names"].value("notice", true);
         s.loadNotice = a_raw["general"].value("loadNotice", true);
         return s;
     }
@@ -197,6 +200,7 @@ namespace
             { "cumBlockMarkedScene", s.cumBlockMarkedScene },
             { "cumAmbientCue", s.cumAmbientCue },
             { "loadNotice", s.loadNotice },
+            { "namesModule", s.namesModule },
             { "pregnancyModule", s.pregnancyModule },
             { "pregSignsAt", s.pregSignsAt },
             { "pregSuspectAt", s.pregSuspectAt },
@@ -383,6 +387,9 @@ namespace
         if (d.ostimnetDll && d.ostimnetStandIns) {
             w.push_back("OStimNet.dll is loaded but never registered its scene data with this SkyrimNet, so scenes stay off.");
         }
+        if (const auto n = Names::GetStatus(); n.nnd && n.lists > 0 && !n.handler) {
+            w.push_back("SNSextras could not find NPCs Names Distributor's delete handler (a newer NND?), so NPC names cannot repair anyone.");
+        }
         if (d.dedCum && d.dedFollowUp && !*d.dedFollowUp) {
             w.push_back("DeD's Follow-up Prompt is off in its MCM, so NPCs are not asked to comment on cum marks at all.");
         }
@@ -395,6 +402,7 @@ namespace
         s += d.ostimnetDll ? "OStimNet found" : "no OStimNet";
         s += DedCumAvailable(d) ? ", DeD cum found" : ", no DeD cum";
         s += d.fmr ? ", Fertility Mode found" : ", no Fertility Mode";
+        s += Names::Available() ? ", NND found" : "";
         s += ".";
         if (const auto key = Config::SnHotkey(); key > 0) {
             s += " Settings: the SNSextras page (its hotkey).";
@@ -537,6 +545,16 @@ namespace
             maras.push_back("Not installed");
         }
         mods.push_back(Mod("M.A.R.A.S", MarasAvailable(d), d.vMaras, maras));
+        const auto n = Names::GetStatus();
+        std::vector<std::string> names;
+        if (n.nnd) {
+            names.push_back("Name lists: " + std::to_string(n.lists) + (n.lists ? "" : " (install a name pack such as Tamrielic Names)"));
+            names.push_back("NPCs SNSextras got it to name: " + std::to_string(n.repairedSession) + " this session, " +
+                            std::to_string(n.repairedLastLoad) + " at the last load");
+        } else {
+            names.push_back("Not installed: NPC names stays off");
+        }
+        mods.push_back(Mod("NPCs Names Distributor", n.nnd, n.version, names));
         return mods;
     }
 }
@@ -554,7 +572,13 @@ namespace Integration
             { "omnisight", { { "available", OmniSightAvailable(d) }, { "needs", "OStimNet" } } },
             { "dedCum", { { "available", DedCumAvailable(d) }, { "needs", "DeD's cum module (DeD_Cum.esp with DeDService.dll)" } } },
             { "pregnancy", { { "available", PregnancyAvailable(d) }, { "needs", "Fertility Mode Reloaded" } } },
+            { "names", { { "available", Names::Available() }, { "needs", "NPCs Names Distributor with a name pack (such as Tamrielic Names)" } } },
         };
+        {
+            const auto n = Names::GetStatus();
+            j["names"] = { { "nnd", n.nnd }, { "version", n.version }, { "lists", n.lists }, { "handler", n.handler },
+                { "repairedLastLoad", n.repairedLastLoad }, { "repairedSession", n.repairedSession }, { "recent", n.recent } };
+        }
         j["parts"] = {
             { "dedMarks", DedCumAvailable(d) },
             { "maras", MarasAvailable(d) },
@@ -656,6 +680,12 @@ namespace Integration
             ui->AddEventSink<RE::MenuOpenCloseEvent>(MenuSink::Get());
         }
         g_ready = true;
+    }
+
+    void DetectionChanged()
+    {
+        ++g_detSerial;
+        Page::Refresh();
     }
 
     void OnGameLoaded()

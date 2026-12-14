@@ -30,6 +30,9 @@ namespace Integration
         bool pregThoughts = true;             // pregnancy.thoughts
         bool pregCycleNotes = true;           // pregnancy.cycleNotes
         bool pregHoldMarasAnnouncement = true;     // pregnancy.holdMarasAnnouncement
+        // NPC names (needs NPCs Names Distributor with name lists). Off: NND as it is.
+        bool namesModule = true;
+        bool namesNotice = true;              // names.notice: a notification when a save load repaired NPCs
         // General
         bool loadNotice = true;               // general.loadNotice
     };
@@ -46,4 +49,6 @@ namespace Integration
     void OnDataLoaded();
     // kPostLoadGame / kNewGame: late checks, DeD's MCM toggles and version, the load notice.
     void OnGameLoaded();
+    // Something another module detected has changed: recompute the settings and refresh the page.
+    void DetectionChanged();
 }

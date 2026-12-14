@@ -45,6 +45,16 @@
       "name": "PrismaUI",
       "version": "vendored",
       "where": "The PrismaUI plugin API header (PrismaUI_API.h). Baseline is the copy in include/prismaui."
+    },
+    "nnd": {
+      "name": "NPCs Names Distributor",
+      "version": "2.6.4",
+      "where": "NND's source at the release tag (github.com/adya/NPCs-Names-Distributor); the behaviour lives in src/, and the release only ships the DLL."
+    },
+    "tamrielic-names": {
+      "name": "Tamrielic Names",
+      "version": "1.2.1",
+      "where": "The Tamrielic Names release (Nexus 73153): SKSE/Plugins/NPCsNamesDistributor/*.json and Tamrielic Names_DISTR.ini."
     }
   },
   "touchpoints": [
@@ -590,6 +600,58 @@
           "type": "sha256",
           "glob": "**/PrismaUI_API.h",
           "sha256": "c359a4b0b20da6def31b9785e7c4986eab8bfbbc2439214b8a3eb0c0d2852041"
+        }
+      ]
+    },
+    {
+      "label": "NND-BLANK-CACHE",
+      "upstream": "nnd",
+      "kind": "reads",
+      "summary": "NND caches an empty name and only retries when its name lists change; its form-delete handler only drops a cached entry; its GetDisplayFullName hook falls back to the game's name. The NPC names module relies on all three.",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/src/Distributor.cpp",
+          "symbols": [
+            "DeleteName(a_event->formID);",
+            "if (!shouldOverwrite) {",
+            "if (!data.isUnique && data.name == empty) {",
+            "if (definitionsChanged) {"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/src/Hooks.cpp",
+          "symbols": [
+            "name != empty && name != sMissingName()",
+            "return GetName(Options::NameContext::kOther, obj, originalName);"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/src/Persistency.cpp",
+          "symbols": [
+            "manager->UpdateData(data, actor->As<RE::Actor>(), definitionsChanged);"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "NND-NAME-LISTS",
+      "upstream": "tamrielic-names",
+      "kind": "reads",
+      "summary": "Name lists are SKSE/Plugins/NPCsNamesDistributor/<Keyword>.json, used for NPCs that carry the keyword of that name (handed out by SPID)",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/SKSE/Plugins/NPCsNamesDistributor/NNDNord.json"
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/Tamrielic Names_DISTR.ini",
+          "symbols": [
+            "Keyword = NNDNord|"
+          ]
         }
       ]
     }

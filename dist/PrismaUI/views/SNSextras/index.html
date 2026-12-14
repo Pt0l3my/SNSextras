@@ -297,6 +297,30 @@
         </div>
       </section>
 
+      <section id="tab-names">
+        <h2>NPC names</h2>
+        <p class="lead">Gets NPCs Names Distributor to name NPCs it left with their generic name. NPCs that already have a name are never renamed, and NND keeps every name in your save, as always.</p>
+        <div class="card" data-module="names"></div>
+        <div data-area="names">
+          <div class="card rows">
+            <div class="row"><div class="text"><b>Notify when a save load names NPCs</b>
+              <span>After a save loads, a notification says how many NPCs around you were named.</span></div>
+              <label class="sw"><input type="checkbox" data-key="names.notice"><i></i></label></div>
+          </div>
+          <h3>Named by SNSextras</h3>
+          <div class="card"><div class="hint" id="namesCounts"></div><div id="namesRecent"></div></div>
+        </div>
+        <h3>Why NPCs end up without a name</h3>
+        <div class="card"><div class="hint">
+          NND names an NPC the first time anything asks for its name, from the name list (for example Tamrielic Names) whose keyword the NPC carries.
+          SPID only gives out those keywords when the NPC loads in the world. If NND is asked earlier (a mod looking NPCs up by name,
+          an NPC in another cell, NPCs met before the name lists were installed), it finds no keyword, stores an empty name in your save
+          and never tries again. This module checks each NPC as it loads, and every NPC around you after each save load. When NND still
+          shows the game's own name for an NPC who now carries a name-list keyword, it makes NND forget that NPC, and NND names them on the spot.
+          Unique NPCs, and NPCs no name list covers (creatures, races without a list), keep their own names: that is how NND works.
+        </div></div>
+      </section>
+
       <section id="tab-general">
         <h2>General</h2>
         <p class="lead">This page and the load notice.</p>
@@ -491,12 +515,14 @@
     { id: 'omnisight', name: 'OmniSight scenes', module: 'omnisight' },
     { id: 'dedCum', name: 'DeD cum comments', module: 'dedCum' },
     { id: 'pregnancy', name: 'Natural pregnancy', module: 'pregnancy' },
+    { id: 'names', name: 'NPC names', module: 'names' },
     { id: 'general', name: 'General' }
   ];
   var MODULE_TEXT = {
     omnisight: { name: 'OmniSight scenes', what: 'OStim scenes described in OmniSight scene captures.' },
     dedCum: { name: 'DeD cum comments', what: 'Cum marks reach only NPCs who can see them, outside scenes.' },
-    pregnancy: { name: 'Natural pregnancy', what: 'Pregnancy noticed in stages; others learn once it shows.' }
+    pregnancy: { name: 'Natural pregnancy', what: 'Pregnancy noticed in stages; others learn once it shows.' },
+    names: { name: 'NPC names', what: 'NPCs that NPCs Names Distributor left nameless get their name.' }
   };
 
   function moduleStatus(id) {
@@ -534,7 +560,7 @@
 
   function renderOverview() {
     $('warnings').innerHTML = (state.warnings || []).map(function (w) { return '<div class="warn">' + esc(w) + '</div>'; }).join('');
-    $('moduleList').innerHTML = ['omnisight', 'dedCum', 'pregnancy'].map(function (id) { return moduleHeader(id, true); })
+    $('moduleList').innerHTML = ['omnisight', 'dedCum', 'pregnancy', 'names'].map(function (id) { return moduleHeader(id, true); })
       .join('<div style="border-top:1px solid var(--line)"></div>');
     $('mods').innerHTML = (state.mods || []).map(function (m) {
       return '<tr><td>' + esc(m.name) + (m.required ? ' <span class="no">(required)</span>' : '') + '</td>' +
@@ -578,6 +604,20 @@
     document.querySelectorAll('[data-needs-text]').forEach(function (el) { el.style.display = parts[el.getAttribute('data-needs-text')] ? 'none' : 'block'; });
   }
 
+  function renderNames() {
+    var n = state.names || {};
+    if (!n.nnd) {
+      $('namesCounts').textContent = 'NPCs Names Distributor is not installed.';
+      $('namesRecent').innerHTML = '';
+      return;
+    }
+    $('namesCounts').textContent = (n.repairedSession || 0) + ' NPC' + (n.repairedSession === 1 ? '' : 's') + ' named this session, ' +
+      (n.repairedLastLoad || 0) + ' of them at the last save load. ' + (n.lists || 0) + ' name list' + (n.lists === 1 ? '' : 's') +
+      ' found' + (n.version ? ' (NND ' + n.version + ')' : '') + '.';
+    $('namesRecent').innerHTML = (n.recent || []).length ?
+      '<table><thead><tr><th>Latest</th></tr></thead><tbody>' + n.recent.map(function (r) { return '<tr><td>' + esc(r) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+  }
+
   function renderGeneral() {
     var key = state.hotkey > 0 ? (KEYS[state.hotkey] || ('key ' + state.hotkey)) : '';
     $('openHint').innerHTML = (key ? 'Hotkey: <kbd>' + esc(key) + '</kbd>. Change it' : 'No hotkey is set. Set one') +
@@ -592,6 +632,7 @@
     renderModules();
     bindInputs();
     renderPregnancy();
+    renderNames();
     renderGeneral();
   }
 
@@ -624,16 +665,20 @@
     var demo = {
       version: '1.2.0', host: 'Magelight UI 1.11.0', open: true, hotkey: 65,
       settings: {
-        modules: { omnisight: true, dedCum: true, pregnancy: true },
+        modules: { omnisight: true, dedCum: true, pregnancy: true, names: true },
         omnisight: { ostimScenes: true, dedMarks: true },
         dedCum: { requireSight: true, blockCommenterInScene: true, blockMarkedInScene: true, ambientCue: 'latest' },
         pregnancy: { signsAt: 6, suspectAt: 15, knowsAt: 30, showsAt: 45, paternity: 'suspected', partnerLearns: 'shows',
                      thoughts: true, cycleNotes: true, holdMarasAnnouncement: true },
+        names: { notice: true },
         general: { loadNotice: true, pauseGame: true }
       },
+      names: { nnd: true, version: '2.6.4', lists: 18, handler: true, repairedLastLoad: 3, repairedSession: 5,
+               recent: ['Bandit -> Hrolf Ulfsson [Bandit]', 'Whiterun Guard -> Torvar [Whiterun Guard]', 'Farmer -> Ysolda Brannsdottir [Farmer]'] },
       modules: { omnisight: { available: true, needs: 'OStimNet' },
                  dedCum: { available: true, needs: "DeD's cum module (DeD_Cum.esp with DeDService.dll)" },
-                 pregnancy: { available: true, needs: 'Fertility Mode Reloaded' } },
+                 pregnancy: { available: true, needs: 'Fertility Mode Reloaded' },
+                 names: { available: true, needs: 'NPCs Names Distributor with a name pack (such as Tamrielic Names)' } },
       parts: { dedMarks: true, maras: true, severActions: true },
       fmr: { days: 10, variance: 0 },
       warnings: [],
@@ -645,7 +690,8 @@
         { name: 'Delectatio et Dominium', found: true, version: '0.7.0', notes: ['Cum module (DeD_Cum.esp): installed', 'DeDService.dll: loaded', 'MCM: DeD on, cum detection on, Follow-up Prompt off'] },
         { name: 'Fertility Mode Reloaded', found: true, version: '', notes: ['Pregnancy length: 10 days', 'Tracking data: read', 'Gives no version information'] },
         { name: 'SeverActions', found: true, version: '4.9.3', notes: ["Its pregnancy bio text is replaced by SNSextras' version"] },
-        { name: 'M.A.R.A.S', found: true, version: '2.11.0', notes: ["Its pregnancy relations text and the note above it are replaced by SNSextras' versions", 'Conception announcement: held back'] }
+        { name: 'M.A.R.A.S', found: true, version: '2.11.0', notes: ["Its pregnancy relations text and the note above it are replaced by SNSextras' versions", 'Conception announcement: held back'] },
+        { name: 'NPCs Names Distributor', found: true, version: '2.6.4', notes: ['Name lists: 18', 'NPCs SNSextras got it to name: 5 this session, 3 at the last load'] }
       ]
     };
     window.snsx = function (raw) {

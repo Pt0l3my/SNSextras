@@ -103,7 +103,7 @@ namespace Config
     {
         return {
             // A module that is off leaves its mod's behaviour as that mod has it.
-            { "modules", { { "omnisight", true }, { "dedCum", true }, { "pregnancy", true } } },
+            { "modules", { { "omnisight", true }, { "dedCum", true }, { "pregnancy", true }, { "names", true } } },
             { "omnisight", { { "ostimScenes", true }, { "dedMarks", true } } },
             { "dedCum",
                 { { "requireSight", true }, { "blockCommenterInScene", true }, { "blockMarkedInScene", true },
@@ -114,6 +114,7 @@ namespace Config
                   { "paternity", "suspected" },   // suspected | unnamed | named
                   { "partnerLearns", "shows" },   // shows | knows
                   { "thoughts", true }, { "cycleNotes", true }, { "holdMarasAnnouncement", true } } },
+            { "names", { { "notice", true } } },
             { "general", { { "loadNotice", true }, { "pauseGame", true } } },
         };
     }
