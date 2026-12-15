@@ -293,9 +293,13 @@
           pointer-events: none; }
   .hp-read { display: flex; justify-content: space-between; color: var(--muted); font-size: calc(12px * var(--s));
              font-variant-numeric: tabular-nums; margin: calc(6px * var(--s)) 0 calc(4px * var(--s)); }
-  .hp-row { display: grid; grid-template-columns: calc(96px * var(--s)) 1fr calc(62px * var(--s)); align-items: center;
+  .hp-row { display: grid; grid-template-columns: calc(92px * var(--s)) 1fr calc(58px * var(--s)) calc(22px * var(--s)); align-items: center;
             gap: calc(10px * var(--s)); padding: calc(7px * var(--s)) 0; font-size: calc(13px * var(--s)); }
   .hp-row .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .rst { font: inherit; font-size: calc(13px * var(--s)); line-height: 1; color: var(--faint); background: none; border: 0; padding: 0;
+         width: calc(22px * var(--s)); height: calc(22px * var(--s)); border-radius: 50%; cursor: pointer; }
+  .rst:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+  .hp-read .rst { margin-left: calc(4px * var(--s)); vertical-align: middle; }
   .seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
   .seg button { flex: 1; font: inherit; font-size: calc(13px * var(--s)); color: var(--muted); background: none; border: 0;
                 padding: calc(5px * var(--s)) 0; cursor: pointer; }
@@ -530,30 +534,30 @@
     <span class="lbl l">NPC's left</span><span class="lbl r">NPC's right</span>
     <i id="knob"></i>
   </div>
-  <div class="hp-read"><span id="hpFront"></span><span id="hpSideVal"></span></div>
-  <div class="hp-row"><span>Lift</span><input type="range" min="-10" max="10" step="0.5" id="hpLift"><span class="v" id="hpLiftV"></span></div>
-  <div class="hp-row"><span>Spread</span><input type="range" min="-8" max="8" step="0.5" id="hpSpread"><span class="v" id="hpSpreadV"></span></div>
-  <div class="hp-row"><span>Bend starts</span><input type="range" min="5" max="95" step="1" id="hpStart"><span class="v" id="hpStartV"></span></div>
-  <div class="hp-row"><span>Blend</span><input type="range" min="1" max="30" step="0.5" id="hpBlend"><span class="v" id="hpBlendV"></span></div>
-  <div class="hp-row"><span>Strands</span><div class="seg" id="hpStrands" style="grid-column: 2 / 4">
+  <div class="hp-read"><span id="hpFront"></span><span><span id="hpSideVal"></span><button class="rst" data-rst="pad" title="Pad back to the middle">↺</button></span></div>
+  <div class="hp-row"><span>Lift</span><input type="range" min="-10" max="10" step="0.5" id="hpLift"><span class="v" id="hpLiftV"></span><button class="rst" data-rst="lift" title="Back to the default">↺</button></div>
+  <div class="hp-row"><span>Spread</span><input type="range" min="-8" max="8" step="0.5" id="hpSpread"><span class="v" id="hpSpreadV"></span><button class="rst" data-rst="spread" title="Back to the default">↺</button></div>
+  <div class="hp-row"><span>Bend starts</span><input type="range" min="5" max="95" step="1" id="hpStart"><span class="v" id="hpStartV"></span><button class="rst" data-rst="start" title="Back to the default">↺</button></div>
+  <div class="hp-row"><span>Blend</span><input type="range" min="1" max="30" step="0.5" id="hpBlend"><span class="v" id="hpBlendV"></span><button class="rst" data-rst="blend" title="Back to the default">↺</button></div>
+  <div class="hp-row"><span>Strands</span><div class="seg" id="hpStrands" style="grid-column: 2 / 5">
     <button data-v="front">Front</button><button data-v="back">Back</button><button data-v="all">All</button></div></div>
   <div class="hp-meshes"><div class="t">Meshes to bend</div><div id="hpMeshes"></div></div>
   </div>
   <div class="hp-pane" data-pane="camera" id="hpCamera">
     <label class="hp-sw"><span>Camera on the NPC</span><span class="sw"><input type="checkbox" id="camOn"><i></i></span></label>
-    <div class="hp-row"><span>Orbit</span><input type="range" min="-180" max="180" step="1" data-cam="orbit"><span class="v" data-camv="orbit"></span></div>
-    <div class="hp-row"><span>Height</span><input type="range" min="-70" max="25" step="1" data-cam="height"><span class="v" data-camv="height"></span></div>
-    <div class="hp-row"><span>Zoom</span><input type="range" min="20" max="300" step="1" data-cam="zoom"><span class="v" data-camv="zoom"></span></div>
-    <div class="hp-row"><span>Tilt</span><input type="range" min="-30" max="60" step="1" data-cam="tilt"><span class="v" data-camv="tilt"></span></div>
+    <div class="hp-row"><span>Orbit</span><input type="range" min="-180" max="180" step="1" data-cam="orbit"><span class="v" data-camv="orbit"></span><button class="rst" data-rst-cam="orbit" title="Back to the default">↺</button></div>
+    <div class="hp-row"><span>Height</span><input type="range" min="-70" max="25" step="1" data-cam="height"><span class="v" data-camv="height"></span><button class="rst" data-rst-cam="height" title="Back to the default">↺</button></div>
+    <div class="hp-row"><span>Zoom</span><input type="range" min="20" max="300" step="1" data-cam="zoom"><span class="v" data-camv="zoom"></span><button class="rst" data-rst-cam="zoom" title="Back to the default">↺</button></div>
+    <div class="hp-row"><span>Tilt</span><input type="range" min="-30" max="60" step="1" data-cam="tilt"><span class="v" data-camv="tilt"></span><button class="rst" data-rst-cam="tilt" title="Back to the default">↺</button></div>
     <div class="hp-btns"><button class="btn" id="camReset">Reset view</button></div>
     <div class="hp-note">Moving a slider turns the camera on. Off, or leaving hair mode, gives the game's camera back.</div>
   </div>
   <div class="hp-pane" data-pane="light" id="hpLight">
     <label class="hp-sw"><span>Light on the NPC</span><span class="sw"><input type="checkbox" id="lightOn"><i></i></span></label>
-    <div class="hp-row"><span>Brightness</span><input type="range" min="0.2" max="5" step="0.1" data-light="brightness"><span class="v" data-lightv="brightness"></span></div>
-    <div class="hp-row"><span>Direction</span><input type="range" min="-180" max="180" step="1" data-light="direction"><span class="v" data-lightv="direction"></span></div>
-    <div class="hp-row"><span>Height</span><input type="range" min="-70" max="50" step="1" data-light="height"><span class="v" data-lightv="height"></span></div>
-    <div class="hp-row"><span>Warmth</span><input type="range" min="0" max="1" step="0.05" data-light="warmth"><span class="v" data-lightv="warmth"></span></div>
+    <div class="hp-row"><span>Brightness</span><input type="range" min="0.2" max="5" step="0.1" data-light="brightness"><span class="v" data-lightv="brightness"></span><button class="rst" data-rst-light="brightness" title="Back to the default">↺</button></div>
+    <div class="hp-row"><span>Direction</span><input type="range" min="-180" max="180" step="1" data-light="direction"><span class="v" data-lightv="direction"></span><button class="rst" data-rst-light="direction" title="Back to the default">↺</button></div>
+    <div class="hp-row"><span>Height</span><input type="range" min="-70" max="50" step="1" data-light="height"><span class="v" data-lightv="height"></span><button class="rst" data-rst-light="height" title="Back to the default">↺</button></div>
+    <div class="hp-row"><span>Warmth</span><input type="range" min="0" max="1" step="0.05" data-light="warmth"><span class="v" data-lightv="warmth"></span><button class="rst" data-rst-light="warmth" title="Back to the default">↺</button></div>
     <div class="hp-btns"><button class="btn" id="lightReset">Reset light</button></div>
     <div class="hp-note">A light of its own, only while hair mode is on. Moving a slider turns it on.</div>
   </div>
@@ -1379,6 +1383,22 @@
     $('hpZero').addEventListener('click', function () { if (!hb) return; hb.front = hb.side = hb.lift = hb.spread = 0; previewHair(); sendHair(); });
     $('hpDone').addEventListener('click', function () { leaveHair(); });
     $('hpSide').addEventListener('click', function () { $('hairPanel').classList.toggle('left'); });
+    // ↺ next to a slider: that one value back to its default (Revert goes back to what is saved, for the whole tab).
+    var HAIR_DEFAULT = bendCopy({});
+    $('hairPanel').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.rst') : null;
+      if (!b) return;
+      var k;
+      if ((k = b.getAttribute('data-rst'))) {
+        if (!hb) return;
+        if (k === 'pad') { hb.front = 0; hb.side = 0; } else { hb[k] = HAIR_DEFAULT[k]; }
+        previewHair(); sendHair();
+      } else if ((k = b.getAttribute('data-rst-cam'))) {
+        hv.camera[k] = VIEW_DEFAULT.camera[k]; hv.camera.on = true; renderView(); sendView();
+      } else if ((k = b.getAttribute('data-rst-light'))) {
+        hv.light[k] = VIEW_DEFAULT.light[k]; hv.light.on = true; renderView(); sendView();
+      }
+    });
     document.querySelectorAll('#hpTabs button').forEach(function (b) {
       b.addEventListener('click', function () { panelTab = b.getAttribute('data-t'); renderView(); renderHairPanel(); });
     });
@@ -1468,7 +1488,7 @@
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
     var demo = {
-      version: '1.5.4', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
+      version: '1.5.5', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
       settings: {
         modules: { omnisight: true, dedCum: true, pregnancy: true, names: true },
         omnisight: { ostimScenes: true, dedMarks: true },

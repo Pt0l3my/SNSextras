@@ -531,14 +531,20 @@ namespace
         return a_t * a_t * (3.0f - 2.0f * a_t);
     }
 
-    // A vertex's size in bytes, as the game itself keeps it in the descriptor's lowest four bits (in 4-byte units).
-    // CommonLib's VertexDesc::GetSize counts a position as 16 bytes even for half precision (8 bytes), which made every
-    // half-precision mesh (most armour, hoods included) read and write at the wrong place.
-    std::uint32_t VertexSize(const RE::BSGraphics::VertexDesc& a_desc)
+    // A skin partition's vertex: the position always comes first as four 32-bit floats, whatever the mesh's precision
+    // flag says (the game widens skinned positions when it builds the partition; RaceMenu's body morphs read them the
+    // same way). The size is the descriptor's own (its lowest four bits, in 4-byte units), checked against the sum of
+    // the attributes, as RaceMenu counts them.
+    std::uint32_t VertexSize(RE::BSGraphics::VertexDesc a_desc, const char* a_name)
     {
         std::uint64_t raw = 0;
         std::memcpy(&raw, &a_desc, sizeof(raw));
-        return static_cast<std::uint32_t>(raw & 0xF) * 4;
+        const auto fromDesc = static_cast<std::uint32_t>(raw & 0xF) * 4;
+        const auto counted = a_desc.GetSize();
+        if (fromDesc && fromDesc != counted) {
+            logger::info("hair: '{}': vertex size {} by its descriptor, {} by its attributes; using {}", a_name, fromDesc, counted, counted);
+        }
+        return counted;
     }
 
     // Gives a skinned static hair mesh its own partition with a dynamic vertex buffer, on this NPC only.
@@ -560,9 +566,9 @@ namespace
         if (!desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_VERTEX)) {
             return false;   // positions live elsewhere (a dynamic shape)
         }
-        a_s.stride = VertexSize(desc);
-        a_s.posOffset = 0;   // a static shape's position always leads its vertex
-        a_s.full = desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_FULLPREC);
+        a_s.stride = VertexSize(desc, a_geo->name.c_str());
+        a_s.posOffset = 0;    // the position leads the vertex ...
+        a_s.full = true;      // ... as four floats (see VertexSize)
         a_s.count = partition->vertexCount;
         if (a_s.stride == 0 || a_s.count == 0) {
             return false;
@@ -816,9 +822,9 @@ namespace
             if (!desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_VERTEX)) {
                 return std::nullopt;
             }
-            s.stride = VertexSize(desc);
+            s.stride = VertexSize(desc, a_geo->name.c_str());
             s.posOffset = 0;
-            s.full = desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_FULLPREC);
+            s.full = true;
             s.count = part->vertexCount;
             const auto* src = part->partitions[0].buffData->rawVertexData;
             s.origBytes.assign(src, src + static_cast<std::size_t>(s.count) * s.stride);
@@ -876,6 +882,26 @@ namespace
         }
     }
 
+    // A safety net: a mesh whose positions do not land on the NPC (NaN, or farther than 500 units from its root) was
+    // read in a layout SNSextras does not know, and writing it back would smear it. It is left as it is.
+    bool Sane(const Shape& a_s)
+    {
+        float reach = 0.0f;
+        for (std::uint32_t i = 0; i < a_s.count; ++i) {
+            const auto v = ReadActor(a_s, a_s.origBytes.data() + static_cast<std::size_t>(i) * a_s.stride);
+            if (!std::isfinite(v.x) || !std::isfinite(v.y) || !std::isfinite(v.z)) {
+                reach = std::numeric_limits<float>::infinity();
+                break;
+            }
+            reach = std::max({ reach, std::abs(v.x), std::abs(v.y), std::abs(v.z) });
+        }
+        if (reach > 500.0f) {
+            logger::warn("hair: '{}': its positions do not land on the NPC (up to {:.0f} units away); left as it is", a_s.name, reach);
+            return false;
+        }
+        return true;
+    }
+
     // This NPC's prepared meshes, matched to the meshes the bend goes on: meshes no longer chosen get their original
     // back, newly chosen ones are prepared, and meshes that are gone (rebuilt 3D, an item taken off) are dropped.
     Edited* EditedFor(RE::Actor* a_actor, const std::vector<RE::BSGeometry*>& a_geos)
@@ -915,9 +941,13 @@ namespace
             Shape sh;
             sh.name = geo->name.c_str();
             sh.geometry.reset(geo);
-            const bool ok = geo->AsDynamicTriShape() ? PrepareDynamic(sh, a_actor, geo->AsDynamicTriShape()) : PrepareStatic(sh, a_actor, geo);
-            logger::info("hair: [{:08X}] '{}': {} {} vertices ({}, {} precision{}){}", id, sh.name, ok ? "prepared" : "could not prepare",
-                sh.count, sh.dynamic ? "dynamic" : "static", sh.full ? "full" : "half",
+            bool ok = geo->AsDynamicTriShape() ? PrepareDynamic(sh, a_actor, geo->AsDynamicTriShape()) : PrepareStatic(sh, a_actor, geo);
+            if (ok && !Sane(sh)) {
+                Restore(sh);   // positions that cannot be on this NPC: never write them back
+                ok = false;
+            }
+            logger::info("hair: [{:08X}] '{}': {} {} vertices ({}, {} bytes each{}){}", id, sh.name, ok ? "prepared" : "could not prepare",
+                sh.count, sh.dynamic ? "dynamic" : "static", sh.stride,
                 sh.dynamic ? (sh.fod ? ", with a morph base" : ", no morph base") : "", ok ? "" : ": left as it is");
             if (ok) {
                 e.shapes.push_back(std::move(sh));

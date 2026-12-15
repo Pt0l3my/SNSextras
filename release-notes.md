@@ -1,9 +1,8 @@
-SNSextras 1.5.4: hood and armour meshes bend properly, no-mesh choice, idle camera guard, SNChatbox hides.
+SNSextras 1.5.5: hood meshes no longer stretch, a reset button on every slider.
 
-- **Hood and other armour meshes no longer smear.** Most armour (hoods included) stores vertex positions at half precision; their vertex size was taken from a CommonLib helper that counts every position as full precision, so each vertex after the first was read and written at the wrong place, which stretched the mesh sideways. The size now comes from the game's own vertex description. Bending a hood's hair mesh works like bending hair.
-- **Meshes to bend:** unticking every box now really means none (it used to fall back to the defaults). Only items worn on the head are listed (head, hair, long hair, circlet, ears slots), not belt books and the like.
-- **Idle camera:** the game's auto-vanity camera (it circles the player after a while without input) could take over while the hair camera was on, and a save made then loaded back into it. It is now held off while the hair camera is on; if it takes over anyway, or a save loads into it or into the free camera, the third-person camera comes back.
-- **SNChatbox hides while the page is open:** the page announces opening and closing (an SKSE message other mods can listen to); SNChatbox 1.2.2 hides its box meanwhile.
-- Includes 1.5.3 (worn head gear meshes, full Revert, slider arrow keys, hotkey closes the page) and 1.5.0 to 1.5.2.
+- **Hood and armour meshes no longer stretch sideways.** 1.5.4 read their vertex positions as half precision, which was wrong: the copy of a mesh the game makes for skinning always keeps positions at full precision, whatever the mesh file says (RaceMenu reads them the same way). The heights came out as nonsense (tens of thousands of units), so any bend threw the whole mesh sideways. Positions are now read and written at full precision. If a mesh still measures as nonsense, it is left untouched and the log says so, instead of being bent.
+- **With a hood on, tick the hood's hair mesh.** A hood that comes with its own hair (Serana's hood mods do) covers the NPC's own hairstyle, so bending the hair slot's meshes changes hair you can't see. The log line for each mesh now also says whether it is static or dynamic and how many bytes each vertex has.
+- **↺ next to every slider** (hair, camera and light, and the pad's readout) puts that one value back to its default. **Revert** still goes back to what is saved for the NPC.
+- Includes 1.5.4 (no-mesh choice, idle camera guard, SNChatbox hides while the page is open), 1.5.3 (worn head gear meshes, full Revert, slider arrow keys, hotkey closes the page) and 1.5.0 to 1.5.2.
 
 **Updating from 1.1.x:** install with Replace, not Merge, or remove the old mod first. From 1.2.0 or later: install over it.

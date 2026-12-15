@@ -196,7 +196,8 @@ each command is echoed to the console as `[script name] command`.
      takes the hair slot hides the NPC's own hair; the hair you then see belongs to that item, so tick its hair mesh
      (the panel says when the NPC's own hair is hidden). The choice is saved with the fix; with every box unticked,
      nothing is bent. Items worn in the head, hair, long hair, circlet and ears slots are listed.
-   - With the mouse over any slider, the arrow keys move it one step (five with Shift).
+   - With the mouse over any slider, the arrow keys move it one step (five with Shift). The **↺** next to a slider
+     (and next to the pad's readout) puts that one value back to its default.
 4. **Camera:** turn it on (or move any slider) to look at the NPC from anywhere: **Orbit** goes around them (0 is in
    front), **Height** moves the view up or down from the head, **Zoom** is the distance, **Tilt** looks down from
    above. Off, or leaving hair mode, gives the game's camera back (it is the game's free camera, as `tfc`). While it is
