@@ -84,7 +84,10 @@ namespace
     // ------------------------------------------------------------------------------------------- saved bends
 
     std::mutex g_lock;
-    json g_saved = json::object();   // key -> { name, front, side, lift, start }
+    // NPC key -> { name, looks: { <look key> -> { bend..., look: <name> } } }. A look is what the NPC wears on the head
+    // ("" = nothing, her own hair), so the hair under a hood and the hair without it each keep their own fix. An entry
+    // saved before looks (the bend's values at its top level) counts as look "*": any look that has none of its own.
+    json g_saved = json::object();
 
     float Num(const json& a_j, const char* a_key, float a_def, float a_lo, float a_hi)
     {
@@ -164,6 +167,73 @@ namespace
             return std::format("{}|{:06X}", file->GetFilename(), local);
         }
         return std::format("?|{:08X}", id);
+    }
+
+    std::string FormKey(RE::TESForm* a_form)
+    {
+        const auto id = a_form->GetFormID();
+        if ((id >> 24) == 0xFF) {
+            return std::format("FF|{:08X}", id);
+        }
+        if (const auto* file = a_form->GetFile(0)) {
+            const auto local = file->IsLight() ? (id & 0xFFFu) : (id & 0xFFFFFFu);
+            return std::format("{}|{:06X}", file->GetFilename(), local);
+        }
+        return std::format("?|{:08X}", id);
+    }
+
+    // What the NPC wears on the head (head, hair, long hair, circlet and ears slots).
+    std::vector<RE::TESObjectARMO*> HeadGear(RE::Actor* a_actor)
+    {
+        using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
+        static constexpr Slot kSlots[]{ Slot::kHead, Slot::kHair, Slot::kLongHair, Slot::kCirclet, Slot::kEars };
+        std::vector<RE::TESObjectARMO*> armors;
+        for (const auto slot : kSlots) {
+            if (auto* armor = a_actor->GetWornArmor(slot, true); armor && std::find(armors.begin(), armors.end(), armor) == armors.end()) {
+                armors.push_back(armor);
+            }
+        }
+        return armors;
+    }
+
+    struct Look
+    {
+        std::string key;    // the head gear's form keys, sorted and joined with "+"; "" for nothing on the head
+        std::string name;   // for the page and the log
+    };
+
+    Look LookOf(RE::Actor* a_actor)
+    {
+        std::vector<std::pair<std::string, std::string>> items;
+        for (auto* armor : HeadGear(a_actor)) {
+            const char* n = armor->GetName();
+            items.emplace_back(FormKey(armor), n && *n ? n : std::format("{:08X}", armor->GetFormID()));
+        }
+        std::sort(items.begin(), items.end());
+        Look look;
+        for (const auto& [key, name] : items) {
+            look.key += (look.key.empty() ? "" : "+") + key;
+            look.name += (look.name.empty() ? "" : ", ") + name;
+        }
+        if (look.name.empty()) {
+            look.name = "own hair (nothing on the head)";
+        }
+        return look;
+    }
+
+    // The bend saved for one look of an entry: its own, else the entry's pre-look bend (if any). g_lock held.
+    const json* LookBend(const json& a_entry, const std::string& a_look, bool a_fallback = true)
+    {
+        if (const auto looks = a_entry.find("looks"); looks != a_entry.end() && looks->is_object()) {
+            if (const auto it = looks->find(a_look); it != looks->end() && it->is_object()) {
+                return &*it;
+            }
+            if (const auto any = looks->find("*"); a_fallback && any != looks->end() && any->is_object()) {
+                return &*any;
+            }
+            return nullptr;
+        }
+        return a_fallback && a_entry.contains("front") ? &a_entry : nullptr;   // saved before looks
     }
 
     RE::Actor* ActorOfKey(const std::string& a_key)
@@ -1212,8 +1282,8 @@ namespace
     // "Strands" weighs in a soft edge at the head's centre. Vertices that share a position (UV seams) get the same
     // weight, so the mesh never tears. Worked out in the NPC's own space, the offset turned back into the mesh's.
     // The two curves come on top: they grow with the square of how far below the bend start a vertex is (0 there, the
-    // full value at the lowest point of all the hair), so a strand curls instead of shifting: up or down, and away
-    // from the body's middle (out from the head's vertical axis, in the horizontal plane) or toward it.
+    // full value at the lowest point of all the hair), so a strand curls instead of shifting: up or down, and the left
+    // and right strands away from each other or toward each other.
     void Write(Shape& a_s, const Edited& a_e, const Hair::Bend& a_b, WriteStats& a_st, bool a_keep)
     {
         std::vector<std::uint8_t> bytes = a_s.origBytes;
@@ -1245,12 +1315,8 @@ namespace
                     sideways += a_b.spread * std::clamp((va.x - a_e.sCenter) / 1.5f, -1.0f, 1.0f);
                 }
                 RE::NiPoint3 seen{ sideways * w, a_b.front * w, a_b.lift * w + a_b.curveUp * c };
-                if (a_b.curveOut != 0.0f) {
-                    RE::NiPoint3 out{ va.x - a_e.sCenter, va.y - a_e.fCenter, 0.0f };
-                    const float len = out.Length();
-                    if (len > 0.5f) {
-                        seen += out * (a_b.curveOut * c / len);
-                    }
+                if (a_b.curveOut != 0.0f) {   // left strands to the left, right ones to the right (or both toward the middle)
+                    seen.x += a_b.curveOut * c * std::clamp((va.x - a_e.sCenter) / 1.5f, -1.0f, 1.0f);
                 }
                 const RE::NiPoint3 d = ToSkin(a_s, i, seen, a_e.flip);
                 WritePos(a_s, vertex, { v.x + d.x, v.y + d.y, v.z + d.z });
@@ -1690,12 +1756,16 @@ namespace
         }
     }
 
+    // The bend saved for this NPC in the look it has now.
     std::optional<Hair::Bend> SavedFor(RE::Actor* a_actor)
     {
+        const auto look = LookOf(a_actor);
         std::scoped_lock lock(g_lock);
         const auto key = KeyOf(a_actor);
-        if (g_saved.contains(key)) {
-            return FromJson(g_saved[key]);
+        if (const auto it = g_saved.find(key); it != g_saved.end()) {
+            if (const auto* bend = LookBend(*it, look.key)) {
+                return FromJson(*bend);
+            }
         }
         return std::nullopt;
     }
@@ -1719,6 +1789,12 @@ namespace
         }
         const auto bend = SavedFor(a_actor);
         if (!bend) {
+            // No fix for the look it has now (a hood taken off or put on): whatever was bent for the other look goes.
+            if (g_edited.contains(a_actor->GetFormID())) {
+                logger::info("hair: [{:08X}] {}: nothing saved for '{}'; its own meshes back", a_actor->GetFormID(), KeyOf(a_actor),
+                    LookOf(a_actor).name);
+                RestoreActor(a_actor->GetFormID());
+            }
             return;
         }
         if (a_onlyIfNew) {
@@ -1734,7 +1810,7 @@ namespace
                 }
             }
         }
-        logger::info("hair: [{:08X}] {}: applying its saved bend", a_actor->GetFormID(), KeyOf(a_actor));
+        logger::info("hair: [{:08X}] {}: applying its saved bend for '{}'", a_actor->GetFormID(), KeyOf(a_actor), LookOf(a_actor).name);
         ApplyTo(a_actor, *bend, true);
     }
 
@@ -1988,19 +2064,40 @@ namespace Hair
             Reset();   // nothing to keep
             return;
         }
-        auto entry = ToJson(b);
+        const auto look = LookOf(actor);
+        auto bend = ToJson(b);
+        bend["look"] = look.name;
         const char* name = actor->GetDisplayFullName();
-        entry["name"] = name ? name : "";
         {
             std::scoped_lock lock(g_lock);
-            g_saved[key] = entry;
+            auto& entry = g_saved[key];
+            if (!entry.is_object()) {
+                entry = json::object();
+            }
+            if (!entry.contains("looks") || !entry["looks"].is_object()) {
+                json looks = json::object();
+                if (entry.contains("front")) {   // saved before looks: kept as the fallback for looks without their own
+                    json old = json::object();
+                    for (auto it = entry.begin(); it != entry.end(); ++it) {
+                        if (it.key() != "name") {
+                            old[it.key()] = it.value();
+                        }
+                    }
+                    old["look"] = "any (saved before fixes were per look)";
+                    looks["*"] = old;
+                }
+                entry = json{ { "name", entry.value("name", std::string()) }, { "looks", looks } };
+            }
+            entry["name"] = name ? name : "";
+            entry["looks"][look.key] = bend;
         }
         WriteSaved();
         g_target.previewing = false;
         ApplyTo(actor, b, true);
-        logger::info("hair: saved {}: front {:.1f}, side {:.1f}, lift {:.1f}, spread {:.1f}, curve up {:.1f}, curve out {:.1f}, from {:.0f}%, {} "
-                     "strands, {} mesh(es) chosen",
-            key, b.front, b.side, b.lift, b.spread, b.curveUp, b.curveOut, b.start, b.strands, b.meshesChosen ? std::to_string(b.meshes.size()) : "default");
+        logger::info("hair: saved {} for '{}': front {:.1f}, side {:.1f}, lift {:.1f}, spread {:.1f}, curve up {:.1f}, curve out {:.1f}, from "
+                     "{:.0f}%, {} strands, {} mesh(es) chosen",
+            key, look.name, b.front, b.side, b.lift, b.spread, b.curveUp, b.curveOut, b.start, b.strands,
+            b.meshesChosen ? std::to_string(b.meshes.size()) : "default");
     }
 
     void EndPreview();
@@ -2018,15 +2115,32 @@ namespace Hair
             return;
         }
         const auto key = KeyOf(actor);
+        const auto look = LookOf(actor);
+        std::string removed;
         {
             std::scoped_lock lock(g_lock);
-            g_saved.erase(key);
+            if (const auto it = g_saved.find(key); it != g_saved.end()) {
+                auto& entry = *it;
+                if (entry.contains("looks") && entry["looks"].is_object()) {
+                    auto& looks = entry["looks"];
+                    removed = looks.contains(look.key) ? look.key : (looks.contains("*") ? "*" : "");
+                    if (!removed.empty()) {
+                        looks.erase(removed);
+                    }
+                    if (looks.empty()) {
+                        g_saved.erase(it);
+                    }
+                } else {
+                    removed = "*";
+                    g_saved.erase(it);
+                }
+            }
         }
         WriteSaved();
         RestoreActor(actor->GetFormID());
-        g_target.current = {};
+        g_target.current = SavedFor(actor).value_or(Hair::Bend{});   // another look's fix never applies here, so this is empty
         g_target.previewing = false;
-        logger::info("hair: reset {}", key);
+        logger::info("hair: reset {} for '{}'{}", key, look.name, removed.empty() ? " (nothing was saved for it)" : "");
     }
 
     void Forget(const std::string& a_key)
@@ -2150,7 +2264,13 @@ namespace Hair
             j["savedCount"] = g_saved.size();
             json list = json::array();
             for (auto it = g_saved.begin(); it != g_saved.end(); ++it) {
-                list.push_back({ { "key", it.key() }, { "name", it.value().value("name", "") } });
+                json looks = json::array();
+                if (const auto l = it.value().find("looks"); l != it.value().end() && l->is_object()) {
+                    for (auto lt = l->begin(); lt != l->end(); ++lt) {
+                        looks.push_back(lt.value().value("look", lt.key()));
+                    }
+                }
+                list.push_back({ { "key", it.key() }, { "name", it.value().value("name", "") }, { "looks", looks } });
             }
             j["saved"] = std::move(list);
         }
@@ -2163,6 +2283,20 @@ namespace Hair
         const char* name = actor->GetDisplayFullName();
         const bool loaded = actor->Is3DLoaded();
         const auto saved = SavedFor(actor);
+        const auto look = LookOf(actor);
+        json savedLooks = json::array();
+        bool ownLook = false;
+        {
+            std::scoped_lock lock(g_lock);
+            if (const auto it = g_saved.find(KeyOf(actor)); it != g_saved.end()) {
+                if (const auto l = it->find("looks"); l != it->end() && l->is_object()) {
+                    for (auto lt = l->begin(); lt != l->end(); ++lt) {
+                        savedLooks.push_back(lt.value().value("look", lt.key()));
+                    }
+                }
+                ownLook = LookBend(*it, look.key, false) != nullptr;
+            }
+        }
         json meshes = json::array();
         std::size_t shapes = 0;
         if (loaded) {
@@ -2201,7 +2335,11 @@ namespace Hair
             { "meshes", meshes },
             { "editable", edited },
             { "saved", saved ? ToJson(*saved) : json(nullptr) },
-            { "current", ToJson(g_target.current) },
+            { "look", look.name },
+            { "lookSaved", ownLook },          // saved for this look itself (not only the fallback from before looks)
+            { "savedLooks", savedLooks },
+            // Out of hair mode the page starts from what is saved for the look the NPC has now (a hood may have come off).
+            { "current", ToJson(g_target.previewing ? g_target.current : saved.value_or(Hair::Bend{})) },
             { "previewing", g_target.previewing },
         };
         return j;

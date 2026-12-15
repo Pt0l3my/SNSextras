@@ -188,9 +188,9 @@ each command is echoed to the console as `[script name] command`.
    to the NPC's own left and right. The arrow keys nudge (Shift for bigger steps). Every change shows on the NPC at
    once.
    - **Lift** raises or lowers the ends. **Spread** moves strands away from the NPC's centre line on both sides.
-   - **Curve up** and **Curve out** curl the strands instead of shifting them: nothing at the bend start, growing with
-     the square of the distance below it, the full value at the lowest ends. Curve up curls them up (negative: down),
-     Curve out curls them away from the body's middle (negative: toward it).
+   - **Curve up** and **Curve apart** curl the strands instead of shifting them: nothing at the bend start, growing
+     with the square of the distance below it, the full value at the lowest ends. Curve up curls them up (negative:
+     down), Curve apart curls the left and right strands away from each other (negative: toward each other).
    - **Bend starts** is where the bend begins, as a share of the hair's length from the top: above it nothing
      moves. **Blend** is how far below that the hair moves the full amount (8 units by default); everything lower,
      a strand over the chest as much as the longest strand, moves by the same amount.
@@ -218,9 +218,14 @@ each command is echoed to the console as `[script name] command`.
    idle camera, the third-person camera comes back.
    **Light:** a light of SNSextras' own on the NPC while hair mode is on: **Brightness**, **Direction** (0 is in front
    of them), **Height** and **Warmth**.
-5. **Save** keeps it. **Revert** puts every value of the Hair tab back to what is saved (or the defaults), **Center**
-   back to the original hair (saving that removes
-   the fix). **Done**, or Escape, leaves the panel; unsaved changes are dropped.
+5. **Save** keeps it (the button and the top of the panel confirm it). A fix is kept per **look**: what the NPC wears
+   on the head (shown under the name, "Fix for: ..."). The hair under a hood and the hair without it each have their
+   own fix, with their own values and meshes; when the NPC takes the hood off or puts it on, that look's fix is applied
+   within a few seconds (or the hair goes back to its own when the look has none). **Revert** puts every value of the
+   Hair tab back to what is saved for this look (or the defaults), **Center** back to the original hair (saving that
+   removes this look's fix). **Done**, or Escape, leaves the panel; unsaved changes are dropped. "Remove this look's
+   fix" on the Hair tab removes only the fix for the look the NPC has now; Remove in the saved list removes all of an
+   NPC's fixes. A fix saved before 1.6.0 applies to every look that has none of its own until the look gets one.
 
 How: the DLL finds the NPC's hair in its face node (the hair head part and all its extra parts, every mesh of them),
 measures them together in the NPC's own space, gives that NPC its own
