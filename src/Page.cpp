@@ -295,6 +295,7 @@ namespace Page
                 HairView::Apply(Hair::Target(), json::parse(payload, nullptr, false));
                 return;
             }
+            logger::info("page: {}{}", command, payload.empty() ? std::string{} : " " + payload.substr(0, 300));
             if (command == "hairBegin") {
                 Hair::Preview(json::parse(payload, nullptr, false));   // prepares the NPC's own copy of its hair
             } else if (command == "hairConsole") {

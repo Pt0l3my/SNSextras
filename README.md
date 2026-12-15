@@ -202,10 +202,15 @@ each command is echoed to the console as `[script name] command`.
 How: the DLL finds the NPC's hair in its face node (the hair head part and all its extra parts, every mesh of them),
 measures them together in the NPC's own space, gives that NPC its own
 copy of the hair mesh's skin partition (the game's own deep copy, as RaceMenu does for body morphs) with a vertex
-buffer it can rewrite, and moves the vertices below the bend. Other NPCs with the same hairstyle, and the mesh on
+buffer it can rewrite, and moves the vertices below the bend. Face-morphed hair meshes (the game's "dynamic" kind, common in
+NPCs' FaceGen) are rebuilt by the game from a base shape plus morphs, so the bend goes into that base shape too, as
+RaceMenu's sculpting does. Other NPCs with the same hairstyle, and the mesh on
 disk, are not touched. Fixes are kept in `Data/SKSE/Plugins/SNSextras_Hair.json` by plugin and form ID, so they
 survive saves and load order changes; NPCs created while playing (form IDs starting with FF) keep theirs only as long
-as the game keeps that NPC. Each step is logged (`hair: ...` lines in `SNSextras.log`).
+as the game keeps that NPC. Each step is logged (`hair: ...` lines in `SNSextras.log`): which meshes were found, a check
+that the NPC's front is where its eyes are, every page command, the bend as it arrives (at most every 0.3 s while
+dragging), how many vertices of each mesh moved and whether the write took, and half a second later whether the
+game has rebuilt them.
 
 Limits: made for static hair. Hair moved by physics (SMP, CBPC) follows its physics and may not keep the bend. The
 bend moves vertices, not the hair's shading, so very large offsets can look stretched; a few units is usually enough

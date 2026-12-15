@@ -164,6 +164,28 @@ namespace
 
     // ------------------------------------------------------------------------------------------- the meshes
 
+    // A face-morphed mesh (BSDynamicTriShape) carries its base shape as "FOD" extra data; the face node rebuilds the
+    // vertex array from it plus the morphs (expressions, chargen), so a bend that is to stay goes into both. RaceMenu's
+    // sculpting edits the same data. Each loaded NPC has its own copy.
+    class FaceGenBase : public RE::NiExtraData
+    {
+    public:
+        RE::NiPoint3* vertexData;         // 18
+        std::uint32_t modelVertexCount;   // 20
+        std::uint32_t vertexCount;        // 24
+    };
+
+    FaceGenBase* FindFaceGenBase(RE::BSGeometry* a_geo)
+    {
+        static const RE::BSFixedString kFOD{ "FOD" };
+        auto* extra = a_geo ? a_geo->GetExtraData(kFOD) : nullptr;
+        if (!extra) {
+            return nullptr;
+        }
+        static REL::Relocation<const RE::NiRTTI*> rtti{ RE::NiRTTI_BSFaceGenBaseMorphExtraData };
+        return extra->GetRTTI() == rtti.get() ? static_cast<FaceGenBase*>(extra) : nullptr;
+    }
+
     struct Shape
     {
         std::string name;
@@ -178,6 +200,16 @@ namespace
         bool full = true;
         RE::NiTransform toActor;                       // this mesh's skin space -> the NPC's own space (+Y front, +Z up)
         RE::NiTransform fromActor;                     // the inverse, for the offsets
+        std::vector<std::uint8_t> lastWritten;         // what the last logged write put there, for the check after it
+        RE::NiPointer<RE::NiExtraData> fod;            // dynamic: its morph base, when it has one of the same size
+        std::vector<RE::NiPoint3> fodOrig;             // the morph base as it was
+    };
+
+    struct WriteStats
+    {
+        std::uint32_t moved = 0;
+        float maxMove = 0.0f;
+        std::string result;
     };
 
     // Measured over all of a hairstyle's meshes together, in the NPC's own space, so a hairstyle split into several
@@ -189,6 +221,7 @@ namespace
         float hMin = 0.0f, hMax = 0.0f;     // height range of all the hair
         float fCenter = 0.0f, sCenter = 0.0f;   // the head's centre (front/back, sideways), from the scalp
         float fBand = 1.0f;                 // width of the soft edge between front and back strands
+        bool flip = false;                  // the NPC's 3D turned out to face -Y: its space is turned round
     };
 
     std::unordered_map<RE::FormID, Edited> g_edited;   // game thread
@@ -289,7 +322,7 @@ namespace
     // Skin space -> the NPC's own space: skin -> the skin's root parent (inverse bind) -> world -> the NPC's root.
     // Both world transforms come from the same update, so this holds even when the NPC was moved or turned since.
     // Every actor faces +Y in its own space (heading 0 is north), +X is its right, +Z up.
-    bool UpdateTransform(Shape& a_s, RE::Actor* a_actor)
+    bool UpdateTransform(Shape& a_s, RE::Actor* a_actor, bool a_flip)
     {
         RE::NiTransform m;   // identity
         auto* skin = a_s.skin.get();
@@ -300,6 +333,12 @@ namespace
         auto* parent = skin ? skin->rootParent : nullptr;
         if (root && parent) {
             m = root->world.Invert() * (parent->world * m);
+        }
+        if (a_flip) {
+            RE::NiTransform half;   // half a turn about the vertical: front <-> back, left <-> right
+            half.rotate.entry[0][0] = -1.0f;
+            half.rotate.entry[1][1] = -1.0f;
+            m = half * m;
         }
         const auto& o = a_s.toActor;
         bool changed = false;
@@ -463,7 +502,7 @@ namespace
             a_s.origBytes.clear();
             return false;
         }
-        UpdateTransform(a_s, a_actor);
+        UpdateTransform(a_s, a_actor, false);
         return true;
     }
 
@@ -485,7 +524,11 @@ namespace
             const auto* src = static_cast<const std::uint8_t*>(d.dynamicData);
             a_s.origBytes.assign(src, src + static_cast<std::size_t>(a_s.count) * 16);
         }
-        UpdateTransform(a_s, a_actor);
+        if (auto* base = FindFaceGenBase(a_dyn); base && base->vertexData && base->vertexCount == a_s.count) {
+            a_s.fod.reset(base);
+            a_s.fodOrig.assign(base->vertexData, base->vertexData + base->vertexCount);
+        }
+        UpdateTransform(a_s, a_actor, false);
         return true;
     }
 
@@ -494,7 +537,7 @@ namespace
     // strand over the chest as much as the longest one) moves by the same amount and the hair above never moves.
     // "Strands" weighs in a soft edge at the head's centre. Vertices that share a position (UV seams) get the same
     // weight, so the mesh never tears. Worked out in the NPC's own space, the offset turned back into the mesh's.
-    void Write(Shape& a_s, const Edited& a_e, const Hair::Bend& a_b)
+    void Write(Shape& a_s, const Edited& a_e, const Hair::Bend& a_b, WriteStats& a_st, bool a_keep)
     {
         std::vector<std::uint8_t> bytes = a_s.origBytes;
         const float h0 = a_e.hMax - (a_e.hMax - a_e.hMin) * (a_b.start / 100.0f);
@@ -524,24 +567,51 @@ namespace
                 }
                 const RE::NiPoint3 d = (back * RE::NiPoint3{ sideways, a_b.front, a_b.lift }) * (backScale * w);
                 WritePos(a_s, vertex, { v.x + d.x, v.y + d.y, v.z + d.z });
+                ++a_st.moved;
+                a_st.maxMove = std::max(a_st.maxMove, d.Length() / std::max(backScale, 0.0001f));
             }
+        }
+        if (a_keep) {
+            a_s.lastWritten = bytes;
         }
 
         if (a_s.dynamic) {
             auto* dyn = a_s.geometry ? a_s.geometry->AsDynamicTriShape() : nullptr;
             if (!dyn) {
+                a_st.result = "not written: no longer a dynamic shape";
                 return;
             }
             auto& d = dyn->GetDynamicTrishapeRuntimeData();
             RE::BSSpinLockGuard guard(d.lock);
-            if (d.dynamicData && d.dataSize >= bytes.size()) {
+            if (!d.dynamicData) {
+                a_st.result = "not written: the shape has no vertex array now";
+            } else if (d.dataSize < bytes.size()) {
+                a_st.result = std::format("not written: its vertex array holds {} bytes, {} expected", d.dataSize, bytes.size());
+            } else {
                 std::memcpy(d.dynamicData, bytes.data(), bytes.size());
+                a_st.result = "written to its vertex array";
+            }
+            // The same offsets on the morph base, so the face node's next rebuild keeps them.
+            if (auto* base = static_cast<FaceGenBase*>(a_s.fod.get()); base && base->vertexData && base->vertexCount == a_s.count) {
+                for (std::uint32_t i = 0; i < a_s.count; ++i) {
+                    const std::size_t at = static_cast<std::size_t>(i) * a_s.stride;
+                    const auto now = ReadPos(a_s, bytes.data() + at);
+                    const auto was = ReadPos(a_s, a_s.origBytes.data() + at);
+                    base->vertexData[i] = a_s.fodOrig[i] + (now - was);
+                }
+                a_st.result += " and its morph base";
+            } else if (a_s.fod) {
+                a_st.result += "; its morph base changed size, left alone";
             }
             return;
         }
 
         if (!a_s.copy || !a_s.buffer) {
+            a_st.result = "not written: no copy of its partition";
             return;
+        }
+        if (a_s.skin && a_s.skin->skinPartition.get() != a_s.copy.get()) {
+            a_st.result = "written, but the NPC no longer draws SNSextras' copy (something swapped its partition)";
         }
         auto* renderer = RE::BSGraphics::Renderer::GetSingleton();
         auto& rdata = renderer->GetRuntimeData();
@@ -560,6 +630,11 @@ namespace
         if (rdata.context->Map(a_s.buffer, 0, W::D3D11_MAP_WRITE_DISCARD, 0, &mapped) >= 0 && mapped.data) {
             std::memcpy(mapped.data, bytes.data(), bytes.size());
             rdata.context->Unmap(a_s.buffer, 0);
+            if (a_st.result.empty()) {
+                a_st.result = "written to its vertex buffer";
+            }
+        } else {
+            a_st.result = "not written: its vertex buffer could not be mapped";
         }
         renderer->Unlock();
     }
@@ -573,6 +648,9 @@ namespace
                 if (d.dynamicData && d.dataSize >= a_s.origBytes.size()) {
                     std::memcpy(d.dynamicData, a_s.origBytes.data(), a_s.origBytes.size());
                 }
+            }
+            if (auto* base = static_cast<FaceGenBase*>(a_s.fod.get()); base && base->vertexData && base->vertexCount == a_s.fodOrig.size()) {
+                std::copy(a_s.fodOrig.begin(), a_s.fodOrig.end(), base->vertexData);
             }
             return;
         }
@@ -589,6 +667,91 @@ namespace
                 W::LeaveCriticalSection(lock);
             }
             renderer->Unlock();
+        }
+    }
+
+    // The centre of a mesh (the eyes) in the NPC's space, read the same way as the hair.
+    std::optional<RE::NiPoint3> CentreInActor(RE::Actor* a_actor, RE::BSGeometry* a_geo)
+    {
+        Shape s;
+        s.geometry.reset(a_geo);
+        s.skin.reset(a_geo->GetGeometryRuntimeData().skinInstance.get());
+        if (auto* dyn = a_geo->AsDynamicTriShape()) {
+            auto& d = dyn->GetDynamicTrishapeRuntimeData();
+            if (!d.dynamicData || d.dataSize < 16) {
+                return std::nullopt;
+            }
+            s.stride = 16;
+            s.count = d.dataSize / 16;
+            RE::BSSpinLockGuard guard(d.lock);
+            const auto* src = static_cast<const std::uint8_t*>(d.dynamicData);
+            s.origBytes.assign(src, src + static_cast<std::size_t>(s.count) * 16);
+        } else {
+            auto* part = s.skin ? s.skin->skinPartition.get() : nullptr;
+            if (!part || part->numPartitions == 0 || !part->partitions[0].buffData || !part->partitions[0].buffData->rawVertexData) {
+                return std::nullopt;
+            }
+            auto desc = part->partitions[0].buffData->vertexDesc;
+            if (!desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_VERTEX)) {
+                return std::nullopt;
+            }
+            s.stride = desc.GetSize();
+            s.posOffset = desc.GetAttributeOffset(RE::BSGraphics::Vertex::Attribute::VA_POSITION);
+            s.full = desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_FULLPREC);
+            s.count = part->vertexCount;
+            const auto* src = part->partitions[0].buffData->rawVertexData;
+            s.origBytes.assign(src, src + static_cast<std::size_t>(s.count) * s.stride);
+        }
+        if (!s.count || !s.stride) {
+            return std::nullopt;
+        }
+        UpdateTransform(s, a_actor, false);
+        RE::NiPoint3 sum{};
+        for (std::uint32_t i = 0; i < s.count; ++i) {
+            sum += ReadActor(s, s.origBytes.data() + static_cast<std::size_t>(i) * s.stride);
+        }
+        return sum / static_cast<float>(s.count);
+    }
+
+    // The NPC's space is its 3D root's own, where every actor faces +Y. Checked against the NPC itself: the eyes (or
+    // brows) must be in front of the middle of the scalp. If they are behind it, the space is turned round, so the
+    // "front" strands are the ones over the chest whatever the skeleton does.
+    void CheckFront(Edited& a_e, RE::Actor* a_actor)
+    {
+        const auto id = a_actor->GetFormID();
+        auto* root = a_actor->Get3D();
+        if (root) {
+            const float a = a_actor->GetAngleZ();
+            const auto rootFront = root->world.rotate * RE::NiPoint3{ 0.0f, 1.0f, 0.0f };
+            const float angle = std::acos(std::clamp(rootFront.x * std::sin(a) + rootFront.y * std::cos(a), -1.0f, 1.0f)) / 0.01745329252f;
+            logger::info("hair: [{:08X}] the NPC's 3D faces {:.0f} degrees from its heading", id, angle);
+        }
+        auto* npc = a_actor->GetActorBase();
+        auto* face = a_actor->GetFaceNodeSkinned();
+        std::optional<RE::NiPoint3> eyes;
+        const char* what = "";
+        for (const auto type : { RE::BGSHeadPart::HeadPartType::kEyes, RE::BGSHeadPart::HeadPartType::kEyebrows }) {
+            auto* part = npc && face ? npc->GetCurrentHeadPartByType(type) : nullptr;
+            auto* obj = part ? face->GetObjectByName(part->formEditorID) : nullptr;
+            if (auto* geo = obj ? obj->AsGeometry() : nullptr) {
+                eyes = CentreInActor(a_actor, geo);
+                what = type == RE::BGSHeadPart::HeadPartType::kEyes ? "eyes" : "brows";
+                if (eyes) {
+                    break;
+                }
+            }
+        }
+        if (!eyes) {
+            logger::info("hair: [{:08X}] front check: no eyes or brows found; the 3D's own front is used", id);
+            return;
+        }
+        const float ahead = (a_e.flip ? -eyes->y : eyes->y) - a_e.fCenter;
+        if (ahead < -1.0f) {
+            a_e.flip = !a_e.flip;
+            logger::info("hair: [{:08X}] front check: the {} are {:.1f} units behind the scalp's middle, so the NPC's space is turned round", id,
+                what, -ahead);
+        } else {
+            logger::info("hair: [{:08X}] front check: the {} are {:.1f} units in front of the scalp's middle", id, what, ahead);
         }
     }
 
@@ -621,8 +784,9 @@ namespace
             s.name = geo->name.c_str();
             s.geometry.reset(geo);
             const bool ok = geo->AsDynamicTriShape() ? PrepareDynamic(s, a_actor, geo->AsDynamicTriShape()) : PrepareStatic(s, a_actor, geo);
-            logger::info("hair: [{:08X}] '{}': {} {} vertices ({}, {} precision){}", id, s.name, ok ? "prepared" : "could not prepare",
-                s.count, s.dynamic ? "dynamic" : "static", s.full ? "full" : "half", ok ? "" : ": left as it is");
+            logger::info("hair: [{:08X}] '{}': {} {} vertices ({}, {} precision{}){}", id, s.name, ok ? "prepared" : "could not prepare",
+                s.count, s.dynamic ? "dynamic" : "static", s.full ? "full" : "half",
+                s.dynamic ? (s.fod ? ", with a morph base" : ", no morph base") : "", ok ? "" : ": left as it is");
             if (ok) {
                 e.shapes.push_back(std::move(s));
             }
@@ -633,28 +797,141 @@ namespace
         }
         g_failed.erase(id);
         MeasureAll(e);
+        CheckFront(e, a_actor);
+        if (e.flip) {
+            for (auto& sh : e.shapes) {
+                UpdateTransform(sh, a_actor, true);
+            }
+            MeasureAll(e);
+        }
         logger::info("hair: [{:08X}] {} mesh(es) of {}: height {:.1f} to {:.1f} in the NPC's space, head centre {:.1f} front, {:.1f} side", id,
             e.shapes.size(), geos.size(), e.hMin, e.hMax, e.fCenter, e.sCenter);
         return &(g_edited[id] = std::move(e));
     }
 
-    bool ApplyTo(RE::Actor* a_actor, const Hair::Bend& a_b)
+    void ScheduleCheck(RE::FormID a_id);
+
+    // a_log: write what came in and what each mesh got, then look again shortly after (see ScheduleCheck).
+    bool ApplyTo(RE::Actor* a_actor, const Hair::Bend& a_b, bool a_log = false)
     {
         auto* e = EditedFor(a_actor);
         if (!e) {
+            if (a_log) {
+                logger::info("hair: [{:08X}] nothing to bend: no hair mesh could be prepared (see the lines above)", a_actor->GetFormID());
+            }
             return false;
         }
         bool moved = false;
         for (auto& s : e->shapes) {
-            moved = UpdateTransform(s, a_actor) || moved;
+            moved = UpdateTransform(s, a_actor, e->flip) || moved;
         }
         if (moved) {
             MeasureAll(*e);   // the first look may have been before the NPC's 3D had its place in the world
+            if (a_log) {
+                logger::info("hair: [{:08X}] the NPC moved since the hair was measured; measured again: height {:.1f} to {:.1f}",
+                    a_actor->GetFormID(), e->hMin, e->hMax);
+            }
+        }
+        const auto id = a_actor->GetFormID();
+        if (a_log) {
+            const float h0 = e->hMax - (e->hMax - e->hMin) * (a_b.start / 100.0f);
+            logger::info("hair: [{:08X}] bend: front {:.1f}, side {:.1f}, lift {:.1f}, spread {:.1f}; starts at {:.0f}% ({:.1f} high), full from "
+                         "{:.1f}; {} strands",
+                id, a_b.front, a_b.side, a_b.lift, a_b.spread, a_b.start, h0, h0 - a_b.blend, a_b.strands);
         }
         for (auto& s : e->shapes) {
-            Write(s, *e, a_b);
+            WriteStats st;
+            Write(s, *e, a_b, st, a_log);
+            if (a_log) {
+                logger::info("hair: [{:08X}] '{}': {} of {} vertices moved (up to {:.1f} units), {}", id, s.name, st.moved, s.count, st.maxMove,
+                    st.result.empty() ? "nothing to write" : st.result);
+            }
+        }
+        if (a_log) {
+            ScheduleCheck(id);
         }
         return true;
+    }
+
+    // Half a second after a logged write: are the vertices still as written? If the game has rebuilt them (its face
+    // morphs) or swapped the partition back, the log says so.
+    std::atomic_bool g_checkPending{ false };
+
+    void CheckWritten(RE::FormID a_id)
+    {
+        const auto it = g_edited.find(a_id);
+        if (it == g_edited.end()) {
+            return;
+        }
+        for (auto& s : it->second.shapes) {
+            if (s.lastWritten.empty()) {
+                continue;
+            }
+            std::uint32_t differ = 0, compared = 0;
+            std::string where;
+            auto compare = [&](const std::uint8_t* a_now) {
+                for (std::uint32_t i = 0; i < s.count; ++i) {
+                    const std::size_t at = static_cast<std::size_t>(i) * s.stride;
+                    const auto now = ReadPos(s, a_now + at);
+                    const auto want = ReadPos(s, s.lastWritten.data() + at);
+                    const auto was = ReadPos(s, s.origBytes.data() + at);
+                    if ((want - was).Length() < 0.01f) {
+                        continue;   // a vertex the bend does not move tells nothing
+                    }
+                    ++compared;
+                    if ((now - want).Length() > 0.01f) {
+                        ++differ;
+                    }
+                }
+            };
+            if (s.dynamic) {
+                where = "vertex array";
+                if (auto* dyn = s.geometry ? s.geometry->AsDynamicTriShape() : nullptr) {
+                    auto& d = dyn->GetDynamicTrishapeRuntimeData();
+                    RE::BSSpinLockGuard guard(d.lock);
+                    if (d.dynamicData && d.dataSize >= s.lastWritten.size()) {
+                        compare(static_cast<const std::uint8_t*>(d.dynamicData));
+                    }
+                }
+            } else {
+                if (s.skin && s.skin->skinPartition.get() != s.copy.get()) {
+                    logger::info("hair: [{:08X}] '{}': half a second later the NPC no longer draws SNSextras' copy of the mesh", a_id, s.name);
+                    s.lastWritten.clear();
+                    continue;
+                }
+                if (s.copy && s.copy->numPartitions && s.copy->partitions[0].buffData && s.copy->partitions[0].buffData->rawVertexData) {
+                    compare(s.copy->partitions[0].buffData->rawVertexData);
+                }
+                where = "copy";
+            }
+            if (!compared) {
+                logger::info("hair: [{:08X}] '{}': half a second later: no moved vertex to compare", a_id, s.name);
+            } else if (!differ) {
+                logger::info("hair: [{:08X}] '{}': half a second later all {} moved vertices are still as written ({})", a_id, s.name, compared, where);
+            } else {
+                logger::info("hair: [{:08X}] '{}': half a second later {} of {} moved vertices are no longer as written: the game rebuilt its {}",
+                    a_id, s.name, differ, compared, where);
+            }
+            s.lastWritten.clear();
+        }
+    }
+
+    void ScheduleCheck(RE::FormID a_id)
+    {
+        if (g_checkPending.exchange(true)) {
+            return;
+        }
+        std::thread([a_id]() {
+            std::this_thread::sleep_for(500ms);
+            if (auto* tasks = SKSE::GetTaskInterface()) {
+                tasks->AddTask([a_id]() {
+                    g_checkPending = false;
+                    CheckWritten(a_id);
+                });
+            } else {
+                g_checkPending = false;
+            }
+        }).detach();
     }
 
     void RestoreActor(RE::FormID a_id)
@@ -711,9 +988,8 @@ namespace
                 }
             }
         }
-        if (ApplyTo(a_actor, *bend)) {
-            logger::info("hair: [{:08X}] {}: saved bend applied", a_actor->GetFormID(), KeyOf(a_actor));
-        }
+        logger::info("hair: [{:08X}] {}: applying its saved bend", a_actor->GetFormID(), KeyOf(a_actor));
+        ApplyTo(a_actor, *bend, true);
     }
 
     void RunOnGameThread(std::function<void()> a_fn)
@@ -933,8 +1209,16 @@ namespace Hair
         if (!g_target.previewing) {
             logger::info("hair: [{:08X}] previewing", actor->GetFormID());
         }
+        // Every change is applied; the log gets one of them at most every 0.3 s (and the first), so a drag does not
+        // flood it. Save logs the final values.
+        static std::chrono::steady_clock::time_point last{};
+        const auto now = std::chrono::steady_clock::now();
+        const bool log = !g_target.previewing || now - last >= 300ms;
+        if (log) {
+            last = now;
+        }
         g_target.previewing = true;
-        ApplyTo(actor, g_target.current);
+        ApplyTo(actor, g_target.current, log);
     }
 
     void Save()
@@ -958,7 +1242,7 @@ namespace Hair
         }
         WriteSaved();
         g_target.previewing = false;
-        ApplyTo(actor, b);
+        ApplyTo(actor, b, true);
         logger::info("hair: saved {}: front {:.1f}, side {:.1f}, lift {:.1f}, spread {:.1f}, from {:.0f}%, {} strands", key, b.front,
             b.side, b.lift, b.spread, b.start, b.strands);
     }
@@ -1019,6 +1303,7 @@ namespace Hair
             return;
         }
         // Back to what is saved, or to the original hair.
+        logger::info("hair: [{:08X}] left without saving: {}", actor->GetFormID(), SavedFor(actor) ? "back to the saved bend" : "back to its own hair");
         if (auto bend = SavedFor(actor)) {
             g_target.current = *bend;
             if (actor->Is3DLoaded()) {
