@@ -188,6 +188,9 @@ each command is echoed to the console as `[script name] command`.
    to the NPC's own left and right. The arrow keys nudge (Shift for bigger steps). Every change shows on the NPC at
    once.
    - **Lift** raises or lowers the ends. **Spread** moves strands away from the NPC's centre line on both sides.
+   - **Curve up** and **Curve out** curl the strands instead of shifting them: nothing at the bend start, growing with
+     the square of the distance below it, the full value at the lowest ends. Curve up curls them up (negative: down),
+     Curve out curls them away from the body's middle (negative: toward it).
    - **Bend starts** is where the bend begins, as a share of the hair's length from the top: above it nothing
      moves. **Blend** is how far below that the hair moves the full amount (8 units by default); everything lower,
      a strand over the chest as much as the longest strand, moves by the same amount.
@@ -195,14 +198,17 @@ each command is echoed to the console as `[script name] command`.
    - **Meshes to bend:** the hairstyle's meshes, and the meshes of what the NPC wears on the head. A hood or wig that
      takes the hair slot hides the NPC's own hair; the hair you then see belongs to that item, so tick its hair mesh
      (the panel says when the NPC's own hair is hidden). The choice is saved with the fix; with every box unticked,
-     nothing is bent. Items worn in the head, hair, long hair, circlet and ears slots are listed. The game can build
-     an item's model once per slot it covers (a hood in the head and hair slots is drawn twice, one copy over the
-     other); every copy is found, the row shows "×2", and ticking or hiding the row covers all copies.
+     nothing is bent. Items worn in the head, hair, long hair, circlet and ears slots are listed. Meshes come in packs:
+     the hairstyle, and each worn item. A pack's box ticks all of its meshes (it shows a dash when only some are
+     ticked); **▸** opens the pack to tick them one by one. The game can build an item's model once per slot it
+     covers (a hood in the head and hair slots is drawn twice, one copy over the other); every copy is found and has
+     its own row ("HoodHair (copy 1)", "HoodHair (copy 2)"). A fix saved before copies had rows covers every copy.
    - **Every other mesh on this NPC** (under the list) opens every other skinned mesh the NPC has: worn items in any
      slot, the body, the face's other parts. If some strands do not move, they belong to a mesh that is not ticked:
-     **Hide** next to a mesh hides it until you press **Show** or leave hair mode, so you can see which strands it
-     holds; tick it to bend it too (only hair makes sense: a body or clothes mesh below "Bend starts" bends as well).
-     Hide works on the hair and head gear rows too.
+     **Hide** next to a mesh (or a whole pack) hides it until you press **Show** or leave hair mode, so you can see
+     which strands it holds; tick it to bend it too (only hair makes sense: a body or clothes mesh below "Bend starts"
+     bends as well). These meshes are packed by the worn item they belong to, or by the part of the NPC (Body, Face).
+     The list closes again with its header; what is ticked in it stays ticked and the header counts it.
    - With the mouse over any slider, the arrow keys move it one step (five with Shift). The **↺** next to a slider
      (and next to the pad's readout) puts that one value back to its default.
 4. **Camera:** turn it on (or move any slider) to look at the NPC from anywhere: **Orbit** goes around them (0 is in

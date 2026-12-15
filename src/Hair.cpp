@@ -106,6 +106,8 @@ namespace
         b.side = Num(a_j, "side", 0.0f, -30.0f, 30.0f);
         b.lift = Num(a_j, "lift", 0.0f, -20.0f, 20.0f);
         b.spread = Num(a_j, "spread", 0.0f, -20.0f, 20.0f);
+        b.curveUp = Num(a_j, "curveUp", 0.0f, -20.0f, 20.0f);
+        b.curveOut = Num(a_j, "curveOut", 0.0f, -20.0f, 20.0f);
         b.start = Num(a_j, "start", 40.0f, 5.0f, 95.0f);
         b.blend = Num(a_j, "blend", 8.0f, 1.0f, 40.0f);
         const auto strands = a_j.value("strands", std::string("front"));
@@ -125,11 +127,18 @@ namespace
 
     json ToJson(const Hair::Bend& a_b)
     {
-        return { { "front", a_b.front }, { "side", a_b.side }, { "lift", a_b.lift }, { "spread", a_b.spread }, { "start", a_b.start },
-            { "blend", a_b.blend }, { "strands", a_b.strands }, { "meshes", a_b.meshes }, { "meshesChosen", a_b.meshesChosen } };
+        // Two decimals, as the page has them: a float such as 0.9 would otherwise come back as 0.8999999761581421, and the
+        // page would never see its own values as saved.
+        const auto r = [](float a_v) { return std::round(static_cast<double>(a_v) * 100.0) / 100.0; };
+        return { { "front", r(a_b.front) }, { "side", r(a_b.side) }, { "lift", r(a_b.lift) }, { "spread", r(a_b.spread) },
+            { "curveUp", r(a_b.curveUp) }, { "curveOut", r(a_b.curveOut) }, { "start", r(a_b.start) }, { "blend", r(a_b.blend) },
+            { "strands", a_b.strands }, { "meshes", a_b.meshes }, { "meshesChosen", a_b.meshesChosen } };
     }
 
-    bool IsZero(const Hair::Bend& a_b) { return a_b.front == 0.0f && a_b.side == 0.0f && a_b.lift == 0.0f && a_b.spread == 0.0f; }
+    bool IsZero(const Hair::Bend& a_b)
+    {
+        return a_b.front == 0.0f && a_b.side == 0.0f && a_b.lift == 0.0f && a_b.spread == 0.0f && a_b.curveUp == 0.0f && a_b.curveOut == 0.0f;
+    }
 
     void WriteSaved()
     {
@@ -344,6 +353,7 @@ namespace
         bool hairPart = false;
         bool hidden = false;
         bool more = false;   // found by the scan of the whole NPC, not as hair or head gear
+        std::string group;   // its pack on the page: the hairstyle, the worn item, a part of the NPC
     };
 
     // Meshes hidden from the page to find out which strands belong to which mesh; shown again when hair mode ends.
@@ -451,12 +461,103 @@ namespace
         return std::any_of(a_b.meshes.begin(), a_b.meshes.end(), [](const std::string& k) { return k.starts_with("more:"); });
     }
 
+    // The copy index of a worn item's model a mesh sits in ("[<n>]" after the item's form ID in a node above it), or -1.
+    int CopyOf(RE::NiAVObject* a_obj)
+    {
+        for (auto* p = a_obj; p; p = p->parent) {
+            const std::string_view name = p->name.c_str() ? p->name.c_str() : "";
+            for (auto at = name.find(")["); at != std::string_view::npos; at = name.find(")[", at + 1)) {
+                int n = -1;
+                const auto* first = name.data() + at + 2;
+                const auto* last = name.data() + name.size();
+                if (std::from_chars(first, last, n).ec == std::errc{} && at >= 9 && name[at - 9] == '(') {
+                    return n;
+                }
+            }
+        }
+        return -1;
+    }
+
+    // One pack of meshes (the hairstyle, a worn item, a part of the NPC). A name that is there more than once (the
+    // copies of a model the game builds once per slot) gets a row per copy: "<name>@<copy>". An older saved key
+    // without the copy still means every copy (see Selected).
+    void AddPack(std::vector<Candidate>& a_out, const std::string& a_prefix, const std::string& a_group,
+        const std::vector<RE::BSGeometry*>& a_geos, bool a_hair, bool a_more)
+    {
+        std::vector<std::pair<RE::BSGeometry*, int>> geos;
+        for (auto* geo : a_geos) {
+            if (std::none_of(a_out.begin(), a_out.end(), [&](const Candidate& c) { return c.geo == geo; }) &&
+                std::none_of(geos.begin(), geos.end(), [&](const auto& g) { return g.first == geo; })) {
+                geos.emplace_back(geo, CopyOf(geo));
+            }
+        }
+        std::stable_sort(geos.begin(), geos.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+        std::vector<Candidate> pack;
+        for (std::size_t i = 0; i < geos.size(); ++i) {
+            auto* geo = geos[i].first;
+            const std::string name = geo->name.c_str() ? geo->name.c_str() : "";
+            const std::string base = a_prefix + name;
+            std::size_t copies = 0, nth = 0;
+            for (std::size_t j = 0; j < geos.size(); ++j) {
+                if (name == (geos[j].first->name.c_str() ? geos[j].first->name.c_str() : "")) {
+                    ++copies;
+                    nth += j < i ? 1 : 0;
+                }
+            }
+            Candidate c;
+            c.geo = geo;
+            c.hairPart = a_hair;
+            c.more = a_more;
+            c.hidden = IsHidden(geo);
+            c.group = a_group;
+            if (copies > 1) {
+                const int copy = geos[i].second >= 0 ? geos[i].second : static_cast<int>(nth);
+                c.key = std::format("{}@{}", base, copy);
+                c.label = std::format("{} (copy {})", name, nth + 1);
+            } else {
+                c.key = base;
+                c.label = name;
+            }
+            for (int n = 2; std::any_of(a_out.begin(), a_out.end(), [&](const Candidate& x) { return x.key == c.key; }) ||
+                            std::any_of(pack.begin(), pack.end(), [&](const Candidate& x) { return x.key == c.key; });
+                 ++n) {
+                c.key = std::format("{} #{}", base, n);   // the same name in two packs, or twice without copy indices
+            }
+            pack.push_back(std::move(c));
+        }
+        a_out.insert(a_out.end(), pack.begin(), pack.end());
+    }
+
+    std::string ItemName(RE::TESObjectARMO* a_armor)
+    {
+        const char* n = a_armor->GetName();
+        return n && *n ? n : std::format("{:08X}", a_armor->GetFormID());
+    }
+
+    // Every mesh of one worn item: each addon's model as the game's lookup finds it, and every other copy of it.
+    std::vector<RE::BSGeometry*> ItemGeometry(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
+    {
+        std::vector<RE::BSGeometry*> geos;
+        for (auto* addon : a_armor->armorAddons) {
+            if (!addon) {
+                continue;
+            }
+            a_actor->VisitArmorAddon(a_armor, addon, [&](bool a_firstPerson, RE::NiAVObject& a_obj) {
+                if (!a_firstPerson) {
+                    CollectGeometry(&a_obj, geos);
+                }
+            });
+            CollectAddonCopies(a_actor->Get3D(false), a_armor, addon, geos);
+        }
+        return geos;
+    }
+
+    // The meshes the page lists, in packs: the hairstyle, each item worn on the head, and (a_all) every other skinned
+    // mesh on the NPC, packed by the worn item it belongs to (any slot) or the part of the NPC it hangs under.
     std::vector<Candidate> Candidates(RE::Actor* a_actor, bool a_all)
     {
         std::vector<Candidate> out;
-        for (auto* geo : HairGeometries(a_actor)) {
-            out.push_back({ "hair:" + std::string(geo->name.c_str()), geo->name.c_str(), geo, true, IsHidden(geo) });
-        }
+        AddPack(out, "hair:", "Hairstyle", HairGeometries(a_actor), true, false);
         using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
         static constexpr Slot kSlots[]{ Slot::kHead, Slot::kHair, Slot::kLongHair, Slot::kCirclet, Slot::kEars };
         std::vector<RE::TESObjectARMO*> armors;
@@ -466,56 +567,36 @@ namespace
             }
         }
         for (auto* armor : armors) {
-            const char* itemName = armor->GetName();
-            const std::string item = itemName && *itemName ? itemName : std::format("{:08X}", armor->GetFormID());
-            for (auto* addon : armor->armorAddons) {
-                if (!addon) {
-                    continue;
-                }
-                std::vector<RE::BSGeometry*> geos;
-                a_actor->VisitArmorAddon(armor, addon, [&](bool a_firstPerson, RE::NiAVObject& a_obj) {
-                    if (!a_firstPerson) {
-                        CollectGeometry(&a_obj, geos);
-                    }
-                });
-                CollectAddonCopies(a_actor->Get3D(false), armor, addon, geos);   // every copy of the model, same key
-                for (auto* geo : geos) {
-                    const bool known = std::any_of(out.begin(), out.end(), [&](const Candidate& c) { return c.geo == geo; });
-                    if (!known) {
-                        out.push_back({ "worn:" + std::string(geo->name.c_str()), item + ": " + geo->name.c_str(), geo, false, IsHidden(geo) });
-                    }
-                }
-            }
+            AddPack(out, "worn:", ItemName(armor), ItemGeometry(a_actor, armor), false, false);
         }
-
         if (!a_all) {
             return out;
         }
-        // Every other skinned mesh on the NPC, for the page's "every mesh" list: named after the worn item it belongs
-        // to (any slot), else after the nearest named node above it (the body, the face's other parts, ...).
-        std::vector<std::pair<RE::BSGeometry*, std::string>> owner;
+
+        // Everything else that is skinned.
         std::vector<RE::TESObjectARMO*> allWorn;
         for (std::uint32_t bit = 0; bit < 32; ++bit) {
             const auto slot = static_cast<Slot>(1u << bit);
-            if (auto* armor = a_actor->GetWornArmor(slot, true); armor && std::find(allWorn.begin(), allWorn.end(), armor) == allWorn.end()) {
+            if (auto* armor = a_actor->GetWornArmor(slot, true);
+                armor && std::find(armors.begin(), armors.end(), armor) == armors.end() && std::find(allWorn.begin(), allWorn.end(), armor) == allWorn.end()) {
                 allWorn.push_back(armor);
             }
         }
-        for (auto* armor : allWorn) {
-            const char* itemName = armor->GetName();
-            const std::string item = itemName && *itemName ? itemName : std::format("{:08X}", armor->GetFormID());
-            for (auto* addon : armor->armorAddons) {
-                if (!addon) {
-                    continue;
+        std::vector<std::pair<std::string, std::vector<RE::BSGeometry*>>> packs;
+        auto packOf = [&](const std::string& a_name) -> std::vector<RE::BSGeometry*>& {
+            for (auto& [name, geos] : packs) {
+                if (name == a_name) {
+                    return geos;
                 }
-                std::vector<RE::BSGeometry*> geos;
-                a_actor->VisitArmorAddon(armor, addon, [&](bool a_firstPerson, RE::NiAVObject& a_obj) {
-                    if (!a_firstPerson) {
-                        CollectGeometry(&a_obj, geos);
-                    }
-                });
-                for (auto* geo : geos) {
-                    owner.emplace_back(geo, item);
+            }
+            return packs.emplace_back(a_name, std::vector<RE::BSGeometry*>{}).second;
+        };
+        std::vector<RE::BSGeometry*> claimed;
+        for (auto* armor : allWorn) {
+            for (auto* geo : ItemGeometry(a_actor, armor)) {
+                if (geo->GetGeometryRuntimeData().skinInstance) {
+                    packOf(ItemName(armor)).push_back(geo);
+                    claimed.push_back(geo);
                 }
             }
         }
@@ -535,36 +616,31 @@ namespace
             }
         };
         walk(a_actor->Get3D(false));
-        std::vector<Candidate> more;
         for (auto* geo : everything) {
-            if (!geo->GetGeometryRuntimeData().skinInstance) {
-                continue;   // not skinned: nothing to bend
-            }
-            if (std::any_of(out.begin(), out.end(), [&](const Candidate& c) { return c.geo == geo; })) {
-                continue;
+            if (!geo->GetGeometryRuntimeData().skinInstance || std::find(claimed.begin(), claimed.end(), geo) != claimed.end() ||
+                std::any_of(out.begin(), out.end(), [&](const Candidate& c) { return c.geo == geo; })) {
+                continue;   // not skinned (nothing to bend), or already in a pack
             }
             std::string from;
-            if (const auto it = std::find_if(owner.begin(), owner.end(), [&](const auto& o) { return o.first == geo; }); it != owner.end()) {
-                from = it->second;
-            } else {
-                for (auto* p = geo->parent; p && from.empty(); p = p->parent) {
-                    from = ItemOfNode(p->name.c_str() ? p->name.c_str() : "");   // another copy of a worn item's model
-                }
-                for (auto* p = geo->parent; p && from.empty(); p = p->parent) {
-                    if (p->name.c_str() && *p->name.c_str()) {
-                        from = p->name.c_str();
-                    }
+            for (auto* p = geo->parent; p && from.empty(); p = p->parent) {
+                from = ItemOfNode(p->name.c_str() ? p->name.c_str() : "");   // a copy of a worn item's model
+            }
+            for (auto* p = geo->parent; p && from.empty(); p = p->parent) {
+                const std::string_view n = p->name.c_str() ? p->name.c_str() : "";
+                if (n.starts_with("BSFaceGenNiNode")) {
+                    from = "Face";
+                } else if (n.starts_with("NPC Root") || n == "NPC") {
+                    from = "Body";
+                } else if (!n.empty()) {
+                    from = n;
                 }
             }
-            std::string label = (from.empty() ? std::string("NPC") : from) + ": " + geo->name.c_str();
-            std::string key = "more:" + label;
-            for (int n = 2; std::any_of(more.begin(), more.end(), [&](const Candidate& c) { return c.key == key; }); ++n) {
-                key = std::format("more:{} #{}", label, n);   // two meshes of the same name under the same owner
-            }
-            more.push_back({ key, label, geo, false, IsHidden(geo), true });
+            packOf(from.empty() ? std::string("NPC") : from).push_back(geo);
         }
-        std::sort(more.begin(), more.end(), [](const Candidate& a, const Candidate& b) { return a.label < b.label; });
-        out.insert(out.end(), more.begin(), more.end());
+        std::sort(packs.begin(), packs.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& [name, geos] : packs) {
+            AddPack(out, "more:" + name + ": ", name, geos, false, true);
+        }
         return out;
     }
 
@@ -575,7 +651,9 @@ namespace
         std::vector<RE::BSGeometry*> out;
         if (a_b.meshesChosen || !a_b.meshes.empty()) {   // the user's own choice, which may be none at all
             for (const auto& c : a_cands) {
-                if (std::binary_search(a_b.meshes.begin(), a_b.meshes.end(), c.key)) {
+                const auto at = c.key.rfind('@');   // "<key>@<copy>": a key saved before copies had rows means every copy
+                if (std::binary_search(a_b.meshes.begin(), a_b.meshes.end(), c.key) ||
+                    (at != std::string::npos && std::binary_search(a_b.meshes.begin(), a_b.meshes.end(), c.key.substr(0, at)))) {
                     out.push_back(c.geo);
                 }
             }
@@ -599,18 +677,10 @@ namespace
     void LogCandidates(RE::Actor* a_actor, const std::vector<Candidate>& a_cands)
     {
         std::string line, others;
-        std::vector<std::string> done;
         for (const auto& c : a_cands) {
-            if (std::find(done.begin(), done.end(), c.key) != done.end()) {
-                continue;
-            }
-            done.push_back(c.key);
-            const auto copies = std::count_if(a_cands.begin(), a_cands.end(), [&](const Candidate& x) { return x.key == c.key; });
-            const auto many = copies > 1 ? std::format(", {} copies", copies) : std::string();
             auto& to = c.more ? others : line;
-            to += std::format("{}'{}'{}", to.empty() ? "" : ", ", c.label,
-                c.more ? (c.hidden || !many.empty() ? std::format(" ({}{})", c.hidden ? "hidden" : "", many) : std::string())
-                       : std::format(" ({}{}{})", c.hairPart ? "hair" : "worn", c.hidden ? ", hidden" : "", many));
+            to += std::format("{}'{}: {}'{}", to.empty() ? "" : ", ", c.group, c.label,
+                c.more ? (c.hidden ? " (hidden)" : "") : std::format(" ({}{})", c.hairPart ? "hair" : "worn", c.hidden ? ", hidden" : ""));
         }
         auto& last = g_listed[a_actor->GetFormID()];
         if (line != last) {
@@ -1141,37 +1211,51 @@ namespace
     // strand over the chest as much as the longest one) moves by the same amount and the hair above never moves.
     // "Strands" weighs in a soft edge at the head's centre. Vertices that share a position (UV seams) get the same
     // weight, so the mesh never tears. Worked out in the NPC's own space, the offset turned back into the mesh's.
+    // The two curves come on top: they grow with the square of how far below the bend start a vertex is (0 there, the
+    // full value at the lowest point of all the hair), so a strand curls instead of shifting: up or down, and away
+    // from the body's middle (out from the head's vertical axis, in the horizontal plane) or toward it.
     void Write(Shape& a_s, const Edited& a_e, const Hair::Bend& a_b, WriteStats& a_st, bool a_keep)
     {
         std::vector<std::uint8_t> bytes = a_s.origBytes;
         const float h0 = a_e.hMax - (a_e.hMax - a_e.hMin) * (a_b.start / 100.0f);
         const float blend = std::max(a_b.blend, 0.5f);
+        const float depth = std::max(h0 - a_e.hMin, 1.0f);   // the longest strand's length below the bend start
         const int part = a_b.strands == "back" ? -1 : (a_b.strands == "all" ? 0 : 1);
         if (!IsZero(a_b)) {
             for (std::uint32_t i = 0; i < a_s.count; ++i) {
                 auto* vertex = bytes.data() + static_cast<std::size_t>(i) * a_s.stride;
                 const auto v = ReadPos(a_s, vertex);
                 const auto va = SeenAt(a_s, i, a_e.flip);
-                float w = Smooth((h0 - va.z) / blend);
-                if (w <= 0.0f) {
-                    continue;
+                if (va.z >= h0) {
+                    continue;   // above the bend: never moves
                 }
+                float pick = 1.0f;   // which strands
                 if (part != 0) {
                     const float inFront = Smooth((va.y - a_e.fCenter + a_e.fBand) / (2.0f * a_e.fBand));
-                    w *= part > 0 ? inFront : 1.0f - inFront;
-                    if (w <= 0.0f) {
+                    pick = part > 0 ? inFront : 1.0f - inFront;
+                    if (pick <= 0.0f) {
                         continue;
                     }
                 }
+                const float w = Smooth((h0 - va.z) / blend) * pick;
+                const float t = std::clamp((h0 - va.z) / depth, 0.0f, 1.0f);
+                const float c = t * t * pick;
                 float sideways = a_b.side;
                 if (a_b.spread != 0.0f) {
                     sideways += a_b.spread * std::clamp((va.x - a_e.sCenter) / 1.5f, -1.0f, 1.0f);
                 }
-                const RE::NiPoint3 seen{ sideways, a_b.front, a_b.lift };
-                const RE::NiPoint3 d = ToSkin(a_s, i, seen, a_e.flip) * w;
+                RE::NiPoint3 seen{ sideways * w, a_b.front * w, a_b.lift * w + a_b.curveUp * c };
+                if (a_b.curveOut != 0.0f) {
+                    RE::NiPoint3 out{ va.x - a_e.sCenter, va.y - a_e.fCenter, 0.0f };
+                    const float len = out.Length();
+                    if (len > 0.5f) {
+                        seen += out * (a_b.curveOut * c / len);
+                    }
+                }
+                const RE::NiPoint3 d = ToSkin(a_s, i, seen, a_e.flip);
                 WritePos(a_s, vertex, { v.x + d.x, v.y + d.y, v.z + d.z });
                 ++a_st.moved;
-                a_st.maxMove = std::max(a_st.maxMove, seen.Length() * w);
+                a_st.maxMove = std::max(a_st.maxMove, seen.Length());
             }
         }
         if (a_keep) {
@@ -1497,9 +1581,9 @@ namespace
         const auto id = a_actor->GetFormID();
         if (a_log) {
             const float h0 = e->hMax - (e->hMax - e->hMin) * (a_b.start / 100.0f);
-            logger::info("hair: [{:08X}] bend: front {:.1f}, side {:.1f}, lift {:.1f}, spread {:.1f}; starts at {:.0f}% ({:.1f} high), full from "
-                         "{:.1f}; {} strands",
-                id, a_b.front, a_b.side, a_b.lift, a_b.spread, a_b.start, h0, h0 - a_b.blend, a_b.strands);
+            logger::info("hair: [{:08X}] bend: front {:.1f}, side {:.1f}, lift {:.1f}, spread {:.1f}, curve up {:.1f}, curve out {:.1f}; starts at "
+                         "{:.0f}% ({:.1f} high), full from {:.1f}; {} strands",
+                id, a_b.front, a_b.side, a_b.lift, a_b.spread, a_b.curveUp, a_b.curveOut, a_b.start, h0, h0 - a_b.blend, a_b.strands);
         }
         for (auto& s : e->shapes) {
             WriteStats st;
@@ -1914,8 +1998,9 @@ namespace Hair
         WriteSaved();
         g_target.previewing = false;
         ApplyTo(actor, b, true);
-        logger::info("hair: saved {}: front {:.1f}, side {:.1f}, lift {:.1f}, spread {:.1f}, from {:.0f}%, {} strands", key, b.front,
-            b.side, b.lift, b.spread, b.start, b.strands);
+        logger::info("hair: saved {}: front {:.1f}, side {:.1f}, lift {:.1f}, spread {:.1f}, curve up {:.1f}, curve out {:.1f}, from {:.0f}%, {} "
+                     "strands, {} mesh(es) chosen",
+            key, b.front, b.side, b.lift, b.spread, b.curveUp, b.curveOut, b.start, b.strands, b.meshesChosen ? std::to_string(b.meshes.size()) : "default");
     }
 
     void EndPreview();
@@ -1985,14 +2070,25 @@ namespace Hair
         if (!actor || !actor->Is3DLoaded() || !a_req.is_object()) {
             return;
         }
-        const auto key = a_req.value("key", std::string());
+        std::vector<std::string> keys;
+        if (const auto it = a_req.find("keys"); it != a_req.end() && it->is_array()) {
+            for (const auto& k : *it) {
+                if (k.is_string()) {
+                    keys.push_back(k.get<std::string>());
+                }
+            }
+        }
+        if (const auto k = a_req.value("key", std::string()); !k.empty()) {
+            keys.push_back(k);
+        }
+        const auto key = keys.empty() ? std::string() : keys.front();
         const bool hide = a_req.value("hide", true);
         const auto cands = Candidates(actor, true);
         LogCandidates(actor, cands);
         int n = 0;
         std::string label;
-        for (const auto& c : cands) {   // every copy of the mesh
-            if (c.key != key || !c.geo) {
+        for (const auto& c : cands) {   // every mesh asked for (a whole pack, or one row)
+            if (!c.geo || std::find(keys.begin(), keys.end(), c.key) == keys.end()) {
                 continue;
             }
             const auto it = std::find_if(g_testHidden.begin(), g_testHidden.end(), [&](const TestHidden& t) { return t.obj.get() == c.geo; });
@@ -2003,12 +2099,12 @@ namespace Hair
                 c.geo->SetAppCulled(it->wasCulled);
                 g_testHidden.erase(it);
             }
-            label = c.label;
+            label = c.group + ": " + c.label;
             ++n;
         }
         if (n) {
-            logger::info("hair: [{:08X}] '{}' {} for testing{}", actor->GetFormID(), label, hide ? "hidden" : "shown again",
-                n > 1 ? std::format(" ({} copies)", n) : "");
+            logger::info("hair: [{:08X}] '{}'{} {} for testing", actor->GetFormID(), label, n > 1 ? std::format(" and {} more", n - 1) : "",
+                hide ? "hidden" : "shown again");
         } else {
             logger::info("hair: [{:08X}] no mesh '{}' to {}", actor->GetFormID(), key, hide ? "hide" : "show");
         }
@@ -2087,7 +2183,8 @@ namespace Hair
                     continue;
                 }
                 row.emplace(c.key, meshes.size());
-                meshes.push_back({ { "key", c.key }, { "label", c.label }, { "hair", c.hairPart }, { "more", c.more }, { "copies", 1 },
+                meshes.push_back({ { "key", c.key }, { "label", c.label }, { "group", c.group }, { "hair", c.hairPart }, { "more", c.more },
+                    { "copies", 1 },
                     { "hidden", c.hidden && !testHidden }, { "testHidden", testHidden }, { "selected", selected } });
             }
         }

@@ -278,6 +278,8 @@
   .hp-state { font-size: calc(12px * var(--s)); color: var(--muted); white-space: nowrap; }
   .hp-state.dirty { color: var(--accent); }
   .hp-state.bad { color: var(--bad); }
+  .hp-state.ok { color: var(--ok, #8fd19e); }
+  #hpSave.done { color: var(--ok, #8fd19e); border-color: currentColor; }
   #pad { position: relative; width: 100%; height: 0; padding-top: 100%; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
          cursor: crosshair; touch-action: none; overflow: hidden; }
   #pad:focus { outline: none; border-color: rgba(217, 165, 74, 0.6); }
@@ -316,6 +318,11 @@
   .hp-mesh .eye:hover { color: var(--text); border-color: var(--line); }
   .hp-mesh .eye.on { color: #f3d9a4; border-color: rgba(217, 165, 74, 0.5); }
   .hp-mesh.off .nm { opacity: 0.5; text-decoration: line-through; }
+  .hp-mesh .tw { font: inherit; font-size: calc(11px * var(--s)); color: var(--muted); background: none; border: 0; padding: 0;
+                 width: calc(14px * var(--s)); cursor: pointer; display: inline-block; flex: none; }
+  .hp-mesh .tw:hover { color: var(--text); }
+  .hp-mesh.sub { padding-left: calc(20px * var(--s)); }
+  .hp-mesh.pack .nm { font-weight: 600; }
   .hp-more { font: inherit; font-size: calc(12px * var(--s)); color: var(--muted); background: none; border: 0; padding: calc(6px * var(--s)) 0 calc(2px * var(--s));
              cursor: pointer; }
   .hp-more:hover { color: var(--text); }
@@ -545,6 +552,8 @@
   <div class="hp-read"><span id="hpFront"></span><span><span id="hpSideVal"></span><button class="rst" data-rst="pad" title="Pad back to the middle">↺</button></span></div>
   <div class="hp-row"><span>Lift</span><input type="range" min="-10" max="10" step="0.5" id="hpLift"><span class="v" id="hpLiftV"></span><button class="rst" data-rst="lift" title="Back to the default">↺</button></div>
   <div class="hp-row"><span>Spread</span><input type="range" min="-8" max="8" step="0.5" id="hpSpread"><span class="v" id="hpSpreadV"></span><button class="rst" data-rst="spread" title="Back to the default">↺</button></div>
+  <div class="hp-row" title="Curls the strands below the bend up (+) or down (-): nothing at the bend, the full value at the lowest ends"><span>Curve up</span><input type="range" min="-15" max="15" step="0.5" id="hpCurveUp"><span class="v" id="hpCurveUpV"></span><button class="rst" data-rst="curveUp" title="Back to the default">↺</button></div>
+  <div class="hp-row" title="Curls the strands below the bend away from the body's middle (+) or toward it (-): nothing at the bend, the full value at the lowest ends"><span>Curve out</span><input type="range" min="-15" max="15" step="0.5" id="hpCurveOut"><span class="v" id="hpCurveOutV"></span><button class="rst" data-rst="curveOut" title="Back to the default">↺</button></div>
   <div class="hp-row"><span>Bend starts</span><input type="range" min="5" max="95" step="1" id="hpStart"><span class="v" id="hpStartV"></span><button class="rst" data-rst="start" title="Back to the default">↺</button></div>
   <div class="hp-row"><span>Blend</span><input type="range" min="1" max="30" step="0.5" id="hpBlend"><span class="v" id="hpBlendV"></span><button class="rst" data-rst="blend" title="Back to the default">↺</button></div>
   <div class="hp-row"><span>Strands</span><div class="seg" id="hpStrands" style="grid-column: 2 / 5">
@@ -1138,7 +1147,7 @@
   // every 40 ms); Save keeps it for that NPC; leaving without saving puts back what was saved.
   var HAIR_RANGE = 12, UNIT_CM = 1.428;   // the pad's edge in game units; one unit is about 1.43 cm
   var hairMode = false, hb = null, hbSent = '', hairTimer = 0, hairLast = 0, padDrag = false;
-  var armedKey = '', armTimer = 0, meshMoreOpen = false;
+  var armedKey = '', armTimer = 0, meshMoreOpen = false, meshOpen = {}, meshPacks = [], savedAt = 0;
   var panelTab = 'hair', viewTimer = 0, viewLast = 0;
   var VIEW_DEFAULT = { camera: { on: false, orbit: 0, height: -15, zoom: 80, tilt: 10 },
                        light: { on: false, brightness: 1.5, direction: 35, height: 10, warmth: 0.3 } };
@@ -1179,14 +1188,16 @@
     });
   }
 
+  // Two decimals, as the plugin saves them, so a saved bend compares equal to the page's own values.
+  function d2(v) { return Math.round((+v || 0) * 100) / 100; }
   function bendCopy(b) {
     b = b || {};
-    return { front: +b.front || 0, side: +b.side || 0, lift: +b.lift || 0, spread: +b.spread || 0,
-             start: b.start == null ? 40 : +b.start, blend: b.blend == null ? 8 : +b.blend, strands: b.strands || 'front',
+    return { front: d2(b.front), side: d2(b.side), lift: d2(b.lift), spread: d2(b.spread), curveUp: d2(b.curveUp), curveOut: d2(b.curveOut),
+             start: b.start == null ? 40 : d2(b.start), blend: b.blend == null ? 8 : d2(b.blend), strands: b.strands || 'front',
              meshes: (Array.isArray(b.meshes) ? b.meshes.slice() : []).sort(), meshesChosen: !!b.meshesChosen };
   }
-  function bendZero(b) { return !b.front && !b.side && !b.lift && !b.spread; }
-  function bendSame(a, b) { return (bendZero(a) && bendZero(b)) || JSON.stringify(a) === JSON.stringify(b); }
+  function bendZero(b) { return !b.front && !b.side && !b.lift && !b.spread && !b.curveUp && !b.curveOut; }
+  function bendSame(a, b) { a = bendCopy(a); b = bendCopy(b); return (bendZero(a) && bendZero(b)) || JSON.stringify(a) === JSON.stringify(b); }
   // The meshes the plugin has chosen (from the bend's own list, or its default: the hair that shows).
   function chosenMeshes() {
     var t = hairTarget();
@@ -1286,7 +1297,10 @@
     var st = $('hpState'), dirty = hairDirty();
     if (t.editable === 0 && state.hair && state.hair._begun) { st.textContent = 'Cannot change this hair'; st.className = 'hp-state bad'; }
     else if (dirty) { st.textContent = 'Not saved'; st.className = 'hp-state dirty'; }
-    else if (t.saved) { st.textContent = 'Saved'; st.className = 'hp-state'; }
+    else if (t.saved) {   // just saved: a moment of confirmation, then the plain state
+      var fresh = Date.now() - savedAt < 2500;
+      st.textContent = fresh ? '✓ Saved for ' + (t.name || 'this NPC') : 'Saved'; st.className = 'hp-state' + (fresh ? ' ok' : '');
+    }
     else { st.textContent = 'Original'; st.className = 'hp-state'; }
     var kx = 50 + hb.side / HAIR_RANGE * 50, ky = 50 - hb.front / HAIR_RANGE * 50;
     $('knob').style.left = kx + '%'; $('knob').style.top = ky + '%';
@@ -1294,7 +1308,7 @@
     line.setAttribute('x2', String(hb.side / HAIR_RANGE * 100)); line.setAttribute('y2', String(-hb.front / HAIR_RANGE * 100));
     $('hpFront').textContent = (hb.front >= 0 ? 'Front ' : 'Back ') + units(hb.front);
     $('hpSideVal').textContent = (hb.side >= 0 ? 'Right ' : 'Left ') + units(hb.side);
-    [['hpLift', 'lift'], ['hpSpread', 'spread'], ['hpStart', 'start'], ['hpBlend', 'blend']].forEach(function (p) {
+    [['hpLift', 'lift'], ['hpSpread', 'spread'], ['hpCurveUp', 'curveUp'], ['hpCurveOut', 'curveOut'], ['hpStart', 'start'], ['hpBlend', 'blend']].forEach(function (p) {
       var inp = $(p[0]);
       if (document.activeElement !== inp) inp.value = hb[p[1]];
       $(p[0] + 'V').textContent = p[1] === 'start' ? Math.round(hb.start) + '%' : p[1] === 'blend' ? hb.blend.toFixed(1) : signed(hb[p[1]]);
@@ -1303,29 +1317,56 @@
     var meshes = t.meshes || [], chosen = hb.meshesChosen || hb.meshes.length ? hb.meshes : chosenMeshes();
     var head = meshes.filter(function (m) { return !m.more; }), more = meshes.filter(function (m) { return m.more; });
     var hairShown = head.some(function (m) { return m.hair && !m.hidden; }), worn = head.some(function (m) { return !m.hair; });
-    // The rest of the NPC opens by itself when one of its meshes is ticked or hidden, so nothing in use is out of sight.
-    var moreInUse = more.some(function (m) { return chosen.indexOf(m.key) >= 0 || m.testHidden; });
-    var open = meshMoreOpen || moreInUse;
-    var msig = JSON.stringify([meshes, chosen, open]);
+    var moreTicked = more.filter(function (m) { return chosen.indexOf(m.key) >= 0; }).length;
+    var msig = JSON.stringify([meshes, chosen, meshMoreOpen, meshOpen]);
     if ($('hpMeshes')._sig !== msig) {
       $('hpMeshes')._sig = msig;
-      var row = function (m) {
-        return '<div class="hp-mesh' + (m.testHidden ? ' off' : '') + '"><label><input type="checkbox" data-mesh="' + esc(m.key) + '"' +
-          (chosen.indexOf(m.key) >= 0 ? ' checked' : '') + '><span class="nm" title="' + esc(m.label) + '">' + esc(m.label) + '</span>' +
-          '<span class="tag"' + (m.copies > 1 ? ' title="The game draws this mesh ' + m.copies + ' times (one model per slot the item covers); all copies bend and hide together"' : '') + '>' +
-          (m.hair ? 'hair' : m.more ? 'other' : 'worn') + (m.copies > 1 ? ' ×' + m.copies : '') + (m.hidden ? ', hidden' : '') + '</span></label>' +
+      meshPacks = [];
+      var row = function (m, inPack) {
+        return '<div class="hp-mesh' + (inPack ? ' sub' : '') + (m.testHidden ? ' off' : '') + '">' + (inPack ? '' : '<span class="tw"></span>') + '<label><input type="checkbox" data-mesh="' + esc(m.key) + '"' +
+          (chosen.indexOf(m.key) >= 0 ? ' checked' : '') + '><span class="nm" title="' + esc(m.group + ': ' + m.label) + '">' +
+          esc(inPack ? m.label : m.group + ': ' + m.label) + '</span>' +
+          '<span class="tag">' + (inPack ? '' : (m.hair ? 'hair' : m.more ? 'other' : 'worn')) + (m.hidden ? (inPack ? 'hidden' : ', hidden') : '') + '</span></label>' +
           '<button class="eye' + (m.testHidden ? ' on' : '') + '" data-eye="' + esc(m.key) + '" data-hidden="' + (m.testHidden ? 1 : 0) + '" title="' +
           (m.testHidden ? 'Show this mesh again' : 'Hide this mesh for a moment, to see which strands it holds (back when you leave hair mode)') + '">' +
           (m.testHidden ? 'Show' : 'Hide') + '</button></div>';
       };
+      // Meshes come in packs (the hairstyle, a worn item, a part of the NPC). A pack's box ticks all of it; ▸ opens it
+      // to tick its meshes one by one (copies of a model the game draws twice each have their own row).
+      var packs = function (list) {
+        var order = [], by = {};
+        list.forEach(function (m) {
+          var id = (m.hair ? 'h' : m.more ? 'm' : 'w') + '|' + (m.group || '');
+          if (!by[id]) { by[id] = []; order.push(id); }
+          by[id].push(m);
+        });
+        return order.map(function (id) {
+          var items = by[id];
+          if (items.length === 1) return row(items[0], false);
+          var i = meshPacks.length;
+          meshPacks.push({ id: id, keys: items.map(function (m) { return m.key; }) });
+          var on = items.filter(function (m) { return chosen.indexOf(m.key) >= 0; }).length;
+          var hiddenAll = items.every(function (m) { return m.testHidden; }), m0 = items[0];
+          var open = !!meshOpen[id];
+          return '<div class="hp-mesh pack' + (hiddenAll ? ' off' : '') + '"><button class="tw" data-pack-open="' + i + '" title="' +
+            (open ? 'Close this pack' : 'Open this pack to tick its meshes one by one') + '">' + (open ? '▾' : '▸') + '</button>' +
+            '<label><input type="checkbox" data-pack="' + i + '"' + (on === items.length ? ' checked' : '') + (on && on < items.length ? ' data-some="1"' : '') + '>' +
+            '<span class="nm" title="' + esc(m0.group) + '">' + esc(m0.group) + '</span><span class="tag">' + (m0.hair ? 'hair' : m0.more ? 'other' : 'worn') +
+            ' · ' + (on ? on + '/' : '') + items.length + '</span></label>' +
+            '<button class="eye' + (hiddenAll ? ' on' : '') + '" data-eye-pack="' + i + '" data-hidden="' + (hiddenAll ? 1 : 0) + '" title="' +
+            (hiddenAll ? 'Show this pack again' : 'Hide the whole pack for a moment') + '">' + (hiddenAll ? 'Show' : 'Hide') + '</button></div>' +
+            (open ? items.map(function (m) { return row(m, true); }).join('') : '');
+        }).join('');
+      };
       $('hpMeshes').innerHTML = (!hairShown && worn ? '<div class="hp-warn">Her own hair is hidden by something she wears on her head: the hair you see ' +
           'is part of that item. Tick its mesh below.</div>' : '') +
         (hb.meshesChosen && !hb.meshes.length ? '<div class="hp-warn">No mesh is ticked: nothing is bent.</div>' : '') +
-        (head.length ? head.map(row).join('') : '<div class="hp-note">No hair or head gear found.</div>') +
-        (more.length ? '<button class="hp-more" id="hpMore"' + (moreInUse ? ' disabled' : '') + '>' + (open ? '▾' : '▸') +
-          ' Every other mesh on this NPC (' + more.length + ')</button>' +
-          (open ? '<div class="hp-note">Strands that do not move belong to a mesh that is not ticked. Hide shows what a mesh holds; tick ' +
-            'it to bend it too. Only the hair matters: body and clothes below Bend starts would bend as well.</div>' + more.map(row).join('') : '') : '');
+        (head.length ? packs(head) : '<div class="hp-note">No hair or head gear found.</div>') +
+        (more.length ? '<button class="hp-more" id="hpMore">' + (meshMoreOpen ? '▾' : '▸') +
+          ' Every other mesh on this NPC (' + more.length + (moreTicked ? ', ' + moreTicked + ' ticked' : '') + ')</button>' +
+          (meshMoreOpen ? '<div class="hp-note">Strands that do not move belong to a mesh that is not ticked. Hide shows what a mesh holds; tick ' +
+            'it to bend it too. Only the hair matters: body and clothes below Bend starts would bend as well.</div>' + packs(more) : '') : '');
+      document.querySelectorAll('#hpMeshes input[data-some]').forEach(function (i) { i.indeterminate = true; });
     }
     $('hpSave').disabled = !dirty;
     $('hpRevert').disabled = !dirty;
@@ -1377,7 +1418,7 @@
       else used = false;
       if (used) { e.preventDefault(); previewHair(); }
     });
-    [['hpLift', 'lift'], ['hpSpread', 'spread'], ['hpStart', 'start'], ['hpBlend', 'blend']].forEach(function (p) {
+    [['hpLift', 'lift'], ['hpSpread', 'spread'], ['hpCurveUp', 'curveUp'], ['hpCurveOut', 'curveOut'], ['hpStart', 'start'], ['hpBlend', 'blend']].forEach(function (p) {
       var inp = $(p[0]);
       inp.addEventListener('input', function () { if (!hb) return; hb[p[1]] = +inp.value; previewHair(); });
       inp.addEventListener('change', function () { sendHair(); });
@@ -1385,22 +1426,33 @@
     document.querySelectorAll('#hpStrands button').forEach(function (b) {
       b.addEventListener('click', function () { if (!hb) return; hb.strands = b.getAttribute('data-v'); previewHair(); sendHair(); });
     });
-    $('hpSave').addEventListener('click', function () { if (!hb) return; sendHair(); send('hairSave', ''); });
+    $('hpSave').addEventListener('click', function () {
+      if (!hb) return;
+      sendHair(); send('hairSave', '');
+      // Feedback right away; the state line confirms once the plugin's new state is in, and both settle after a moment.
+      savedAt = Date.now();
+      var b = $('hpSave'); b.textContent = '✓ Saved'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'Save'; b.classList.remove('done'); renderHairPanel(); }, 2500);
+    });
     $('hpMeshes').addEventListener('click', function (e) {
-      var eye = e.target && e.target.closest ? e.target.closest('[data-eye]') : null;
-      if (eye) {
-        e.preventDefault();
-        send('hairHide', JSON.stringify({ key: eye.getAttribute('data-eye'), hide: eye.getAttribute('data-hidden') !== '1' }));
-        return;
-      }
-      if (e.target && e.target.id === 'hpMore') { meshMoreOpen = !meshMoreOpen; renderHairPanel(); }
+      var el = e.target && e.target.closest ? e.target.closest('[data-eye],[data-eye-pack],[data-pack-open],#hpMore') : null;
+      if (!el) return;
+      e.preventDefault();
+      var hide = el.getAttribute('data-hidden') !== '1';
+      if (el.hasAttribute('data-eye')) send('hairHide', JSON.stringify({ keys: [el.getAttribute('data-eye')], hide: hide }));
+      else if (el.hasAttribute('data-eye-pack')) send('hairHide', JSON.stringify({ keys: meshPacks[+el.getAttribute('data-eye-pack')].keys, hide: hide }));
+      else if (el.hasAttribute('data-pack-open')) { var id = meshPacks[+el.getAttribute('data-pack-open')].id; meshOpen[id] = !meshOpen[id]; renderHairPanel(); }
+      else { meshMoreOpen = !meshMoreOpen; renderHairPanel(); }
     });
     $('hpMeshes').addEventListener('change', function (e) {
-      if (!hb || !e.target || !e.target.hasAttribute('data-mesh')) return;
-      // Only the box that changed: meshes in the closed "every other mesh" list keep their state.
-      var key = e.target.getAttribute('data-mesh');
-      var list = (hb.meshesChosen || hb.meshes.length ? hb.meshes : chosenMeshes()).filter(function (k) { return k !== key; });
-      if (e.target.checked) list.push(key);
+      if (!hb || !e.target) return;
+      var keys, on = e.target.checked;
+      if (e.target.hasAttribute('data-mesh')) keys = [e.target.getAttribute('data-mesh')];
+      else if (e.target.hasAttribute('data-pack')) keys = meshPacks[+e.target.getAttribute('data-pack')].keys;   // the whole pack
+      else return;
+      // Only the boxes that changed: meshes in closed packs and the closed "every other mesh" list keep their state.
+      var list = (hb.meshesChosen || hb.meshes.length ? hb.meshes : chosenMeshes()).filter(function (k) { return keys.indexOf(k) < 0; });
+      if (on) list = list.concat(keys);
       hb.meshes = list.sort();
       hb.meshesChosen = true;   // the user's own choice, even when it is none
       previewHair(); sendHair();
@@ -1413,7 +1465,7 @@
       send('hairRevert', '');
       renderHairPanel();
     });
-    $('hpZero').addEventListener('click', function () { if (!hb) return; hb.front = hb.side = hb.lift = hb.spread = 0; previewHair(); sendHair(); });
+    $('hpZero').addEventListener('click', function () { if (!hb) return; hb.front = hb.side = hb.lift = hb.spread = hb.curveUp = hb.curveOut = 0; previewHair(); sendHair(); });
     $('hpDone').addEventListener('click', function () { leaveHair(); });
     $('hpSide').addEventListener('click', function () { $('hairPanel').classList.toggle('left'); });
     // ↺ next to a slider: that one value back to its default (Revert goes back to what is saved, for the whole tab).
@@ -1521,7 +1573,7 @@
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
     var demo = {
-      version: '1.5.8', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
+      version: '1.5.9', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
       settings: {
         modules: { omnisight: true, dedCum: true, pregnancy: true, names: true },
         omnisight: { ostimScenes: true, dedMarks: true },
@@ -1535,13 +1587,15 @@
       hair: { savedCount: 2, apply: true,
               saved: [{ key: 'Skyrim.esm|013BB3', name: 'Ysolda' }, { key: 'Skyrim.esm|01A6A8', name: 'Carlotta Valentia' }],
               target: { name: 'Ysolda', key: 'Skyrim.esm|013BB3', runtime: false, loaded: true, hairShapes: 2, editable: 0,
-                        meshes: [{ key: 'hair:LongHair01', label: 'LongHair01', hair: true, hidden: true, selected: true },
-                                 { key: 'hair:LongHair01Line', label: 'LongHair01Line', hair: true, hidden: true, selected: true },
-                                 { key: 'worn:Hood', label: 'Hooded Cloak: Hood', hair: false, hidden: false, selected: false },
-                                 { key: 'worn:HoodHair', label: 'Hooded Cloak: HoodHair', hair: false, hidden: false, selected: false, copies: 2 },
-                                 { key: 'more:Hooded Cloak Strands: FrontStrands', label: 'Hooded Cloak Strands: FrontStrands', hair: false, more: true, hidden: false, selected: false },
-                                 { key: 'more:Farm Clothes: Body', label: 'Farm Clothes: Body', hair: false, more: true, hidden: false, selected: false },
-                                 { key: 'more:BSFaceGenNiNodeSkinned: FemaleHeadNord', label: 'BSFaceGenNiNodeSkinned: FemaleHeadNord', hair: false, more: true, hidden: false, selected: false }],
+                        meshes: [{ key: 'hair:LongHair01', label: 'LongHair01', group: 'Hairstyle', hair: true, hidden: true, selected: true },
+                                 { key: 'hair:LongHair01Line', label: 'LongHair01Line', group: 'Hairstyle', hair: true, hidden: true, selected: true },
+                                 { key: 'worn:Hood', label: 'Hood', group: 'Hooded Cloak', hair: false, hidden: false, selected: false },
+                                 { key: 'worn:HoodHair@0', label: 'HoodHair (copy 1)', group: 'Hooded Cloak', hair: false, hidden: false, selected: false },
+                                 { key: 'worn:HoodHair@1', label: 'HoodHair (copy 2)', group: 'Hooded Cloak', hair: false, hidden: false, selected: false },
+                                 { key: 'more:Hooded Cloak Strands: FrontStrands', label: 'FrontStrands', group: 'Hooded Cloak Strands', hair: false, more: true, hidden: false, selected: false },
+                                 { key: 'more:Farm Clothes: Body', label: 'Body', group: 'Farm Clothes', hair: false, more: true, hidden: false, selected: false },
+                                 { key: 'more:Farm Clothes: Belt', label: 'Belt', group: 'Farm Clothes', hair: false, more: true, hidden: false, selected: false },
+                                 { key: 'more:Face: FemaleHeadNord', label: 'FemaleHeadNord', group: 'Face', hair: false, more: true, hidden: false, selected: false }],
                         saved: { front: 3.5, side: 0, lift: 0, spread: 1.5, start: 40, blend: 8, strands: 'front' },
                         current: { front: 3.5, side: 0, lift: 0, spread: 1.5, start: 40, blend: 8, strands: 'front' }, previewing: false } },
       scripts: [
@@ -1599,7 +1653,7 @@
           var named = (ht.current.meshes || []), shown = ht.meshes.some(function (m) { return m.hair && !m.hidden; });
           ht.meshes.forEach(function (m) { m.selected = named.length ? named.indexOf(m.key) >= 0 : (m.hair && (!m.hidden || !shown)); });
         }
-        if (cmd === 'hairHide') ht.meshes.forEach(function (m) { if (m.key === d.key) m.testHidden = !!d.hide; });
+        if (cmd === 'hairHide') ht.meshes.forEach(function (m) { if ((d.keys || [d.key]).indexOf(m.key) >= 0) m.testHidden = !!d.hide; });
         if (cmd === 'hairEnd') ht.meshes.forEach(function (m) { m.testHidden = false; });
         if (cmd === 'hairReset') { ht.saved = null; ht.current = {}; demo.hair.saved = demo.hair.saved.filter(function (x) { return x.key !== ht.key; }); }
         if (cmd === 'hairForget') { demo.hair.saved = demo.hair.saved.filter(function (x) { return x.key !== d.key; }); if (d.key === ht.key) ht.saved = null; }

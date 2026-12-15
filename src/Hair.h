@@ -22,10 +22,12 @@ namespace Hair
         float side = 0.0f;     // + to the NPC's right
         float lift = 0.0f;     // + up
         float spread = 0.0f;   // + away from the NPC's centre line on both sides, - toward it
+        float curveUp = 0.0f;  // + the strands curl up below the bend, - down: game units at the lowest end, growing along
+        float curveOut = 0.0f; // + the strands curl away from the body's middle below the bend, - toward it (same)
         float start = 40.0f;   // where the bend starts: % of the hair's length from the top (5-95)
         float blend = 8.0f;    // how far below that the full offset is reached (game units, 1-40)
         std::string strands = "front";   // front | back | all
-        std::vector<std::string> meshes;  // the meshes it goes on ("hair:<name>", "worn:<name>")
+        std::vector<std::string> meshes;  // the meshes it goes on ("hair:<name>", "worn:<name>[@<copy>]", "more:...")
         bool meshesChosen = false;        // the user chose them (an empty choice is none); otherwise: the hair that shows
     };
 
