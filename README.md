@@ -196,6 +196,11 @@ each command is echoed to the console as `[script name] command`.
      takes the hair slot hides the NPC's own hair; the hair you then see belongs to that item, so tick its hair mesh
      (the panel says when the NPC's own hair is hidden). The choice is saved with the fix; with every box unticked,
      nothing is bent. Items worn in the head, hair, long hair, circlet and ears slots are listed.
+   - **Every other mesh on this NPC** (under the list) opens every other skinned mesh the NPC has: worn items in any
+     slot, the body, the face's other parts. If some strands do not move, they belong to a mesh that is not ticked:
+     **Hide** next to a mesh hides it until you press **Show** or leave hair mode, so you can see which strands it
+     holds; tick it to bend it too (only hair makes sense: a body or clothes mesh below "Bend starts" bends as well).
+     Hide works on the hair and head gear rows too.
    - With the mouse over any slider, the arrow keys move it one step (five with Shift). The **↺** next to a slider
      (and next to the pad's readout) puts that one value back to its default.
 4. **Camera:** turn it on (or move any slider) to look at the NPC from anywhere: **Orbit** goes around them (0 is in
@@ -212,8 +217,11 @@ each command is echoed to the console as `[script name] command`.
 How: the DLL finds the NPC's hair in its face node (the hair head part and all its extra parts, every mesh of them),
 measures them together in the NPC's own space, gives that NPC its own
 copy of the hair mesh's skin partition (the game's own deep copy, as RaceMenu does for body morphs) with a vertex
-buffer it can rewrite, and moves the vertices below the bend. Face-morphed hair meshes (the game's "dynamic" kind, common in
-NPCs' FaceGen) are rebuilt by the game from a base shape plus morphs, so the bend goes into that base shape too, as
+buffer it can rewrite, and moves the vertices below the bend. A mesh is written where the game draws it from: a
+face-morphed mesh (the game's "dynamic" kind) is drawn from its own vertex array only when its skin partition's vertex
+description gives a dynamic vertex size; most hair head parts are of the dynamic kind without one, and the game draws
+them from their skin partition like any other mesh, so that is where their bend goes. A mesh that is drawn from its
+vertex array is rebuilt by the game from a base shape plus morphs, so the bend goes into that base shape too, as
 RaceMenu's sculpting does. Everything is measured and aimed in the pose the hair is drawn in, not the pose the mesh
 file holds: each vertex is carried by up to four bones (the skeleton's, and the hair's own physics or animation bones),
 so a strand the mesh has hanging down the back can be drawn over the chest. SNSextras works out where the game draws

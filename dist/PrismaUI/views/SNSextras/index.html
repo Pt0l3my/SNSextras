@@ -308,9 +308,17 @@
   .hp-tabs { margin-bottom: calc(10px * var(--s)); }
   .hp-meshes { margin-top: calc(6px * var(--s)); border-top: 1px solid var(--line); padding-top: calc(8px * var(--s)); }
   .hp-meshes .t { color: var(--muted); font-size: calc(12px * var(--s)); margin-bottom: calc(4px * var(--s)); }
-  .hp-mesh { display: flex; align-items: center; gap: calc(8px * var(--s)); padding: calc(3px * var(--s)) 0; font-size: calc(13px * var(--s));
-             cursor: pointer; }
+  .hp-mesh { display: flex; align-items: center; gap: calc(6px * var(--s)); padding: calc(2px * var(--s)) 0; font-size: calc(13px * var(--s)); }
+  .hp-mesh label { display: flex; align-items: center; gap: calc(8px * var(--s)); flex: 1; min-width: 0; cursor: pointer; }
   .hp-mesh input { margin: 0; accent-color: #d9a54a; }
+  .hp-mesh .eye { font: inherit; font-size: calc(11px * var(--s)); color: var(--faint); background: none; border: 1px solid transparent;
+                  border-radius: var(--radius); padding: calc(1px * var(--s)) calc(6px * var(--s)); cursor: pointer; white-space: nowrap; }
+  .hp-mesh .eye:hover { color: var(--text); border-color: var(--line); }
+  .hp-mesh .eye.on { color: #f3d9a4; border-color: rgba(217, 165, 74, 0.5); }
+  .hp-mesh.off .nm { opacity: 0.5; text-decoration: line-through; }
+  .hp-more { font: inherit; font-size: calc(12px * var(--s)); color: var(--muted); background: none; border: 0; padding: calc(6px * var(--s)) 0 calc(2px * var(--s));
+             cursor: pointer; }
+  .hp-more:hover { color: var(--text); }
   .hp-mesh .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hp-mesh .tag { color: var(--faint); font-size: calc(11px * var(--s)); }
   .hp-warn { color: #ecd3a2; font-size: calc(12px * var(--s)); padding: calc(4px * var(--s)) 0; }
@@ -1130,7 +1138,7 @@
   // every 40 ms); Save keeps it for that NPC; leaving without saving puts back what was saved.
   var HAIR_RANGE = 12, UNIT_CM = 1.428;   // the pad's edge in game units; one unit is about 1.43 cm
   var hairMode = false, hb = null, hbSent = '', hairTimer = 0, hairLast = 0, padDrag = false;
-  var armedKey = '', armTimer = 0;
+  var armedKey = '', armTimer = 0, meshMoreOpen = false;
   var panelTab = 'hair', viewTimer = 0, viewLast = 0;
   var VIEW_DEFAULT = { camera: { on: false, orbit: 0, height: -15, zoom: 80, tilt: 10 },
                        light: { on: false, brightness: 1.5, direction: 35, height: 10, warmth: 0.3 } };
@@ -1246,7 +1254,7 @@
         '<div class="btns"><button class="btn" data-h="console">Use console selection</button></div></div>';
     } else {
       var notes = [];
-      var ms = t.meshes || [], worn = ms.filter(function (m) { return !m.hair; }).length;
+      var ms = (t.meshes || []).filter(function (m) { return !m.more; }), worn = ms.filter(function (m) { return !m.hair; }).length;
       var hidden = ms.some(function (m) { return m.hair; }) && !ms.some(function (m) { return m.hair && !m.hidden; });
       if (!t.loaded) notes.push('Not in view right now.');
       else if (!ms.length) notes.push('No hair found, and nothing worn on the head.');
@@ -1293,18 +1301,30 @@
     });
     document.querySelectorAll('#hpStrands button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === hb.strands); });
     var meshes = t.meshes || [], chosen = hb.meshesChosen || hb.meshes.length ? hb.meshes : chosenMeshes();
-    var hairShown = meshes.some(function (m) { return m.hair && !m.hidden; }), worn = meshes.some(function (m) { return !m.hair; });
-    var msig = JSON.stringify([meshes, chosen]);
+    var head = meshes.filter(function (m) { return !m.more; }), more = meshes.filter(function (m) { return m.more; });
+    var hairShown = head.some(function (m) { return m.hair && !m.hidden; }), worn = head.some(function (m) { return !m.hair; });
+    // The rest of the NPC opens by itself when one of its meshes is ticked or hidden, so nothing in use is out of sight.
+    var moreInUse = more.some(function (m) { return chosen.indexOf(m.key) >= 0 || m.testHidden; });
+    var open = meshMoreOpen || moreInUse;
+    var msig = JSON.stringify([meshes, chosen, open]);
     if ($('hpMeshes')._sig !== msig) {
       $('hpMeshes')._sig = msig;
+      var row = function (m) {
+        return '<div class="hp-mesh' + (m.testHidden ? ' off' : '') + '"><label><input type="checkbox" data-mesh="' + esc(m.key) + '"' +
+          (chosen.indexOf(m.key) >= 0 ? ' checked' : '') + '><span class="nm" title="' + esc(m.label) + '">' + esc(m.label) + '</span>' +
+          '<span class="tag">' + (m.hair ? 'hair' : m.more ? 'other' : 'worn') + (m.hidden ? ', hidden' : '') + '</span></label>' +
+          '<button class="eye' + (m.testHidden ? ' on' : '') + '" data-eye="' + esc(m.key) + '" data-hidden="' + (m.testHidden ? 1 : 0) + '" title="' +
+          (m.testHidden ? 'Show this mesh again' : 'Hide this mesh for a moment, to see which strands it holds (back when you leave hair mode)') + '">' +
+          (m.testHidden ? 'Show' : 'Hide') + '</button></div>';
+      };
       $('hpMeshes').innerHTML = (!hairShown && worn ? '<div class="hp-warn">Her own hair is hidden by something she wears on her head: the hair you see ' +
           'is part of that item. Tick its mesh below.</div>' : '') +
         (hb.meshesChosen && !hb.meshes.length ? '<div class="hp-warn">No mesh is ticked: nothing is bent.</div>' : '') +
-        (meshes.length ? meshes.map(function (m) {
-          return '<label class="hp-mesh"><input type="checkbox" data-mesh="' + esc(m.key) + '"' + (chosen.indexOf(m.key) >= 0 ? ' checked' : '') + '>' +
-            '<span class="nm" title="' + esc(m.label) + '">' + esc(m.label) + '</span><span class="tag">' + (m.hair ? 'hair' : 'worn') +
-            (m.hidden ? ', hidden' : '') + '</span></label>';
-        }).join('') : '<div class="hp-note">No meshes found.</div>');
+        (head.length ? head.map(row).join('') : '<div class="hp-note">No hair or head gear found.</div>') +
+        (more.length ? '<button class="hp-more" id="hpMore"' + (moreInUse ? ' disabled' : '') + '>' + (open ? '▾' : '▸') +
+          ' Every other mesh on this NPC (' + more.length + ')</button>' +
+          (open ? '<div class="hp-note">Strands that do not move belong to a mesh that is not ticked. Hide shows what a mesh holds; tick ' +
+            'it to bend it too. Only the hair matters: body and clothes below Bend starts would bend as well.</div>' + more.map(row).join('') : '') : '');
     }
     $('hpSave').disabled = !dirty;
     $('hpRevert').disabled = !dirty;
@@ -1365,10 +1385,22 @@
       b.addEventListener('click', function () { if (!hb) return; hb.strands = b.getAttribute('data-v'); previewHair(); sendHair(); });
     });
     $('hpSave').addEventListener('click', function () { if (!hb) return; sendHair(); send('hairSave', ''); });
+    $('hpMeshes').addEventListener('click', function (e) {
+      var eye = e.target && e.target.closest ? e.target.closest('[data-eye]') : null;
+      if (eye) {
+        e.preventDefault();
+        send('hairHide', JSON.stringify({ key: eye.getAttribute('data-eye'), hide: eye.getAttribute('data-hidden') !== '1' }));
+        return;
+      }
+      if (e.target && e.target.id === 'hpMore') { meshMoreOpen = !meshMoreOpen; renderHairPanel(); }
+    });
     $('hpMeshes').addEventListener('change', function (e) {
       if (!hb || !e.target || !e.target.hasAttribute('data-mesh')) return;
-      hb.meshes = Array.prototype.slice.call(document.querySelectorAll('#hpMeshes input[data-mesh]'))
-        .filter(function (i) { return i.checked; }).map(function (i) { return i.getAttribute('data-mesh'); }).sort();
+      // Only the box that changed: meshes in the closed "every other mesh" list keep their state.
+      var key = e.target.getAttribute('data-mesh');
+      var list = (hb.meshesChosen || hb.meshes.length ? hb.meshes : chosenMeshes()).filter(function (k) { return k !== key; });
+      if (e.target.checked) list.push(key);
+      hb.meshes = list.sort();
       hb.meshesChosen = true;   // the user's own choice, even when it is none
       previewHair(); sendHair();
     });
@@ -1488,7 +1520,7 @@
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
     var demo = {
-      version: '1.5.6', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
+      version: '1.5.7', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
       settings: {
         modules: { omnisight: true, dedCum: true, pregnancy: true, names: true },
         omnisight: { ostimScenes: true, dedMarks: true },
@@ -1505,7 +1537,10 @@
                         meshes: [{ key: 'hair:LongHair01', label: 'LongHair01', hair: true, hidden: true, selected: true },
                                  { key: 'hair:LongHair01Line', label: 'LongHair01Line', hair: true, hidden: true, selected: true },
                                  { key: 'worn:Hood', label: 'Hooded Cloak: Hood', hair: false, hidden: false, selected: false },
-                                 { key: 'worn:HoodHair', label: 'Hooded Cloak: HoodHair', hair: false, hidden: false, selected: false }],
+                                 { key: 'worn:HoodHair', label: 'Hooded Cloak: HoodHair', hair: false, hidden: false, selected: false },
+                                 { key: 'more:Hooded Cloak Strands: FrontStrands', label: 'Hooded Cloak Strands: FrontStrands', hair: false, more: true, hidden: false, selected: false },
+                                 { key: 'more:Farm Clothes: Body', label: 'Farm Clothes: Body', hair: false, more: true, hidden: false, selected: false },
+                                 { key: 'more:BSFaceGenNiNodeSkinned: FemaleHeadNord', label: 'BSFaceGenNiNodeSkinned: FemaleHeadNord', hair: false, more: true, hidden: false, selected: false }],
                         saved: { front: 3.5, side: 0, lift: 0, spread: 1.5, start: 40, blend: 8, strands: 'front' },
                         current: { front: 3.5, side: 0, lift: 0, spread: 1.5, start: 40, blend: 8, strands: 'front' }, previewing: false } },
       scripts: [
@@ -1563,6 +1598,8 @@
           var named = (ht.current.meshes || []), shown = ht.meshes.some(function (m) { return m.hair && !m.hidden; });
           ht.meshes.forEach(function (m) { m.selected = named.length ? named.indexOf(m.key) >= 0 : (m.hair && (!m.hidden || !shown)); });
         }
+        if (cmd === 'hairHide') ht.meshes.forEach(function (m) { if (m.key === d.key) m.testHidden = !!d.hide; });
+        if (cmd === 'hairEnd') ht.meshes.forEach(function (m) { m.testHidden = false; });
         if (cmd === 'hairReset') { ht.saved = null; ht.current = {}; demo.hair.saved = demo.hair.saved.filter(function (x) { return x.key !== ht.key; }); }
         if (cmd === 'hairForget') { demo.hair.saved = demo.hair.saved.filter(function (x) { return x.key !== d.key; }); if (d.key === ht.key) ht.saved = null; }
         if (cmd !== 'hairPreview' && cmd !== 'hairView') setTimeout(function () { window.snsxState(JSON.stringify(demo)); }, 0);

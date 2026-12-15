@@ -42,6 +42,8 @@ namespace Hair
     void Reset();                             // remove this NPC's bend and restore its hair
     void Forget(const std::string& a_key);    // remove a saved bend from the list (restoring that NPC if it is around)
     void EndSession();                        // leaving hair mode / closing the page: drop an unsaved preview
+    void HideMesh(const json& a_req);         // {key, hide}: hide one of the NPC's meshes to see which strands it holds
+    void ShowAll();                           // every mesh hidden that way is shown again
     json State();                             // what the Hair tab shows
     RE::Actor* Target();                      // the Hair tab's NPC, if it still exists
 }

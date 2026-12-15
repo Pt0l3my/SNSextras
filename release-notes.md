@@ -1,8 +1,9 @@
-SNSextras 1.5.6: hair bends where it is drawn, so every strand over the chest moves.
+SNSextras 1.5.7: the hair head part's own strands move, and every mesh on the NPC can be listed and hidden.
 
-- **Every strand moves, the way you drag.** A hair mesh holds its strands in its own pose; bones (the skeleton's, and the hair's physics or animation bones) carry each vertex to where the game draws it. Up to 1.5.5 the bend was measured in the mesh's own pose: strands drawn over the chest but held higher up in the mesh were above "Bend starts" and never moved, and strands that bones turn round moved sideways or backwards instead of up. The bend is now measured and aimed in the drawn pose: SNSextras works out where each vertex is drawn from its bones, picks the strands by that height, and turns front, up and right back through the same bones into the mesh.
-- The pose is read when hair mode starts, so nothing shifts while dragging. The log shows, per mesh, how far the drawn pose is from the mesh's own (`drawn pose: ...`); a mesh whose bones cannot be read keeps the old way and the log says why.
-- The eyes for the front check are read in the drawn pose too.
-- Includes 1.5.5 (hood meshes no longer stretch, ↺ per slider), 1.5.4, 1.5.3 and 1.5.0 to 1.5.2.
+- **Strands that never moved now move.** Most hair head parts are of the game's "dynamic" mesh kind, yet the game draws them from their skin partition, like any other mesh, unless the partition's vertex description gives a dynamic vertex size. SNSextras wrote them into their dynamic vertex array, which the game does not draw for them, so their strands stayed where they were (on Serana with her hood: the long strands over the chest, while the hood's own hair moved). Each mesh is now written where the game draws it from, and the log says which (`drawn from its skin partition`, `a dynamic shape the game draws from its skin partition`, `drawn from its dynamic array`).
+- **Every other mesh on this NPC:** a list under "Meshes to bend", closed until opened, with every other skinned mesh the NPC has (worn items in any slot, the body, the face's other parts). The log lists them once per hair session.
+- **Hide / Show** next to every mesh: hides it until Show or until hair mode ends, to see which strands belong to which mesh. Tick a mesh to bend it.
+- The vertex count of a dynamic mesh comes from the mesh itself (the runtime size field holds bytes on some game versions and a count on others).
+- Includes 1.5.6 (bend measured in the drawn pose), 1.5.5 (hood meshes no longer stretch, ↺ per slider) and earlier 1.5.x.
 
 **Updating from 1.1.x:** install with Replace, not Merge, or remove the old mod first. From 1.2.0 or later: install over it.

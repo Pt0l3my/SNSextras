@@ -327,6 +327,8 @@ namespace Page
                 Hair::Revert();
             } else if (command == "hairReset") {
                 Hair::Reset();
+            } else if (command == "hairHide") {
+                Hair::HideMesh(json::parse(payload, nullptr, false));
             } else if (command == "hairEnd") {
                 Hair::EndSession();
                 HairView::End();

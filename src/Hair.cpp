@@ -12,7 +12,8 @@
 // parts being named after their editor IDs inside the face node (CommonLib's Actor::GetHeadPartObject does the same).
 // The drawn pose is skinned on the CPU as the game does it: per-vertex bone weights (four halves) and indices (four
 // bytes) at the descriptor's VA_SKINNING offset, indices through the partition's bone list, each bone's world transform
-// times NiSkinData's skin-to-bone transform.
+// times NiSkinData's skin-to-bone transform. A BSDynamicTriShape is drawn from its dynamic array only when its
+// partition's vertex description has a dynamic vertex size (bits 4-7); otherwise from the partition, like a static mesh.
 
 namespace
 {
@@ -246,6 +247,7 @@ namespace
     std::unordered_map<RE::FormID, Edited> g_edited;   // game thread
     std::unordered_map<RE::FormID, std::vector<const void*>> g_failed;   // game thread: meshes that could not be prepared
     std::unordered_map<RE::FormID, std::string> g_listed;                // game thread: the mesh list last logged, per NPC
+    std::unordered_map<RE::FormID, std::string> g_listedMore;            // game thread: the same for the rest of the NPC
 
     struct Target
     {
@@ -335,14 +337,75 @@ namespace
     // or wig that takes the hair slot hides the hair head part, and the hair seen is then part of that item).
     struct Candidate
     {
-        std::string key;     // "hair:<mesh>" or "worn:<mesh>", as saved
+        std::string key;     // "hair:<mesh>", "worn:<mesh>" or "more:<owner>: <mesh>", as saved
         std::string label;
         RE::BSGeometry* geo = nullptr;
         bool hairPart = false;
         bool hidden = false;
+        bool more = false;   // found by the scan of the whole NPC, not as hair or head gear
     };
 
-    std::vector<Candidate> Candidates(RE::Actor* a_actor)
+    // Meshes hidden from the page to find out which strands belong to which mesh; shown again when hair mode ends.
+    struct TestHidden
+    {
+        RE::NiPointer<RE::NiAVObject> obj;
+        bool wasCulled = false;
+    };
+    std::vector<TestHidden> g_testHidden;   // game thread
+
+    bool TestHiddenNow(RE::NiAVObject* a_obj)
+    {
+        return std::any_of(g_testHidden.begin(), g_testHidden.end(), [&](const TestHidden& t) { return t.obj.get() == a_obj; });
+    }
+
+    // The game draws a mesh's positions from its dynamic array only when its skin partition's vertex description gives
+    // a dynamic vertex size (bits 4-7). A BSDynamicTriShape without one (most hair head parts) is drawn from its
+    // partition like any other skinned mesh: writing its dynamic array changes nothing on screen.
+    std::uint32_t DynamicNibble(RE::BSGeometry* a_geo)
+    {
+        auto* skin = a_geo ? a_geo->GetGeometryRuntimeData().skinInstance.get() : nullptr;
+        auto* part = skin ? skin->skinPartition.get() : nullptr;
+        if (!part || part->numPartitions == 0) {
+            return 0;
+        }
+        std::uint64_t bits = 0;
+        std::memcpy(&bits, &part->partitions[0].vertexDesc, sizeof(bits));
+        return static_cast<std::uint32_t>((bits >> 4) & 0xF);
+    }
+
+    bool DrawnFromDynamic(RE::BSGeometry* a_geo)
+    {
+        auto* dyn = a_geo ? a_geo->AsDynamicTriShape() : nullptr;
+        return dyn && dyn->GetDynamicTrishapeRuntimeData().dynamicData && DynamicNibble(a_geo) != 0;
+    }
+
+    // A dynamic shape's vertex count: the shape's own, else its partition's. The runtime field CommonLib calls
+    // "dataSize" holds bytes on some game versions and the count on others, so it only has to fit either.
+    std::uint32_t DynamicCount(RE::BSDynamicTriShape* a_dyn)
+    {
+        std::uint32_t n = a_dyn->GetTrishapeRuntimeData().vertexCount;
+        if (n == 0) {
+            auto* skin = a_dyn->GetGeometryRuntimeData().skinInstance.get();
+            auto* part = skin ? skin->skinPartition.get() : nullptr;
+            n = part ? part->vertexCount : 0;
+        }
+        if (n == 0) {
+            n = a_dyn->GetDynamicTrishapeRuntimeData().dataSize / 16;
+        }
+        const auto size = a_dyn->GetDynamicTrishapeRuntimeData().dataSize;
+        if (size != 0 && size != n && size < n * 16) {
+            return 0;   // neither a count nor enough bytes for it
+        }
+        return n;
+    }
+
+    // Whether a bend names a mesh from the scan of the whole NPC (only then is that scan needed to apply it).
+    bool NamesMore(const Hair::Bend& a_b)
+    {
+        return std::any_of(a_b.meshes.begin(), a_b.meshes.end(), [](const std::string& k) { return k.starts_with("more:"); });
+    }
+
+    std::vector<Candidate> Candidates(RE::Actor* a_actor, bool a_all)
     {
         std::vector<Candidate> out;
         for (auto* geo : HairGeometries(a_actor)) {
@@ -377,6 +440,82 @@ namespace
                 }
             }
         }
+
+        if (!a_all) {
+            return out;
+        }
+        // Every other skinned mesh on the NPC, for the page's "every mesh" list: named after the worn item it belongs
+        // to (any slot), else after the nearest named node above it (the body, the face's other parts, ...).
+        std::vector<std::pair<RE::BSGeometry*, std::string>> owner;
+        std::vector<RE::TESObjectARMO*> allWorn;
+        for (std::uint32_t bit = 0; bit < 32; ++bit) {
+            const auto slot = static_cast<Slot>(1u << bit);
+            if (auto* armor = a_actor->GetWornArmor(slot, true); armor && std::find(allWorn.begin(), allWorn.end(), armor) == allWorn.end()) {
+                allWorn.push_back(armor);
+            }
+        }
+        for (auto* armor : allWorn) {
+            const char* itemName = armor->GetName();
+            const std::string item = itemName && *itemName ? itemName : std::format("{:08X}", armor->GetFormID());
+            for (auto* addon : armor->armorAddons) {
+                if (!addon) {
+                    continue;
+                }
+                std::vector<RE::BSGeometry*> geos;
+                a_actor->VisitArmorAddon(armor, addon, [&](bool a_firstPerson, RE::NiAVObject& a_obj) {
+                    if (!a_firstPerson) {
+                        CollectGeometry(&a_obj, geos);
+                    }
+                });
+                for (auto* geo : geos) {
+                    owner.emplace_back(geo, item);
+                }
+            }
+        }
+        std::vector<RE::BSGeometry*> everything;
+        std::function<void(RE::NiAVObject*)> walk = [&](RE::NiAVObject* a_obj) {
+            if (!a_obj || everything.size() >= 400) {
+                return;
+            }
+            if (auto* geo = a_obj->AsGeometry()) {
+                everything.push_back(geo);
+                return;
+            }
+            if (auto* node = a_obj->AsNode()) {
+                for (auto& child : node->GetChildren()) {
+                    walk(child.get());
+                }
+            }
+        };
+        walk(a_actor->Get3D(false));
+        std::vector<Candidate> more;
+        for (auto* geo : everything) {
+            if (!geo->GetGeometryRuntimeData().skinInstance) {
+                continue;   // not skinned: nothing to bend
+            }
+            if (std::any_of(out.begin(), out.end(), [&](const Candidate& c) { return c.geo == geo; })) {
+                continue;
+            }
+            std::string from;
+            if (const auto it = std::find_if(owner.begin(), owner.end(), [&](const auto& o) { return o.first == geo; }); it != owner.end()) {
+                from = it->second;
+            } else {
+                for (auto* p = geo->parent; p; p = p->parent) {
+                    if (p->name.c_str() && *p->name.c_str()) {
+                        from = p->name.c_str();
+                        break;
+                    }
+                }
+            }
+            std::string label = (from.empty() ? std::string("NPC") : from) + ": " + geo->name.c_str();
+            std::string key = "more:" + label;
+            for (int n = 2; std::any_of(more.begin(), more.end(), [&](const Candidate& c) { return c.key == key; }); ++n) {
+                key = std::format("more:{} #{}", label, n);   // two meshes of the same name under the same owner
+            }
+            more.push_back({ key, label, geo, false, IsHidden(geo), true });
+        }
+        std::sort(more.begin(), more.end(), [](const Candidate& a, const Candidate& b) { return a.label < b.label; });
+        out.insert(out.end(), more.begin(), more.end());
         return out;
     }
 
@@ -410,14 +549,23 @@ namespace
 
     void LogCandidates(RE::Actor* a_actor, const std::vector<Candidate>& a_cands)
     {
-        std::string line;
+        std::string line, others;
         for (const auto& c : a_cands) {
-            line += std::format("{}'{}' ({}{})", line.empty() ? "" : ", ", c.label, c.hairPart ? "hair" : "worn", c.hidden ? ", hidden" : "");
+            auto& to = c.more ? others : line;
+            to += std::format("{}'{}'{}", to.empty() ? "" : ", ", c.label,
+                c.more ? (c.hidden ? " (hidden)" : "") : std::format(" ({}{})", c.hairPart ? "hair" : "worn", c.hidden ? ", hidden" : ""));
         }
         auto& last = g_listed[a_actor->GetFormID()];
         if (line != last) {
             last = line;
             logger::info("hair: [{:08X}] meshes: {}", a_actor->GetFormID(), line.empty() ? "none" : line);
+        }
+        if (!others.empty()) {   // only when the whole NPC was scanned
+            auto& lastMore = g_listedMore[a_actor->GetFormID()];
+            if (others != lastMore) {
+                lastMore = others;
+                logger::info("hair: [{:08X}] every other skinned mesh on the NPC: {}", a_actor->GetFormID(), others);
+            }
         }
     }
 
@@ -908,7 +1056,8 @@ namespace
     bool PrepareDynamic(Shape& a_s, RE::Actor* a_actor, RE::BSDynamicTriShape* a_dyn)
     {
         auto& d = a_dyn->GetDynamicTrishapeRuntimeData();
-        if (!d.dynamicData || d.dataSize < 16) {
+        const auto count = DynamicCount(a_dyn);
+        if (!d.dynamicData || count == 0) {
             return false;
         }
         a_s.dynamic = true;
@@ -916,7 +1065,7 @@ namespace
         a_s.full = true;
         a_s.stride = 16;
         a_s.posOffset = 0;
-        a_s.count = d.dataSize / 16;
+        a_s.count = count;
         {
             RE::BSSpinLockGuard guard(d.lock);
             const auto* src = static_cast<const std::uint8_t*>(d.dynamicData);
@@ -982,8 +1131,8 @@ namespace
             RE::BSSpinLockGuard guard(d.lock);
             if (!d.dynamicData) {
                 a_st.result = "not written: the shape has no vertex array now";
-            } else if (d.dataSize < bytes.size()) {
-                a_st.result = std::format("not written: its vertex array holds {} bytes, {} expected", d.dataSize, bytes.size());
+            } else if (DynamicCount(dyn) != a_s.count) {
+                a_st.result = std::format("not written: its vertex array now has {} vertices, {} expected", DynamicCount(dyn), a_s.count);
             } else {
                 std::memcpy(d.dynamicData, bytes.data(), bytes.size());
                 a_st.result = "written to its vertex array";
@@ -1042,7 +1191,7 @@ namespace
             if (auto* dyn = a_s.geometry ? a_s.geometry->AsDynamicTriShape() : nullptr; dyn) {
                 auto& d = dyn->GetDynamicTrishapeRuntimeData();
                 RE::BSSpinLockGuard guard(d.lock);
-                if (d.dynamicData && d.dataSize >= a_s.origBytes.size()) {
+                if (d.dynamicData && DynamicCount(dyn) == a_s.count) {
                     std::memcpy(d.dynamicData, a_s.origBytes.data(), a_s.origBytes.size());
                 }
             }
@@ -1073,14 +1222,15 @@ namespace
         Shape s;
         s.geometry.reset(a_geo);
         s.skin.reset(a_geo->GetGeometryRuntimeData().skinInstance.get());
-        if (auto* dyn = a_geo->AsDynamicTriShape()) {
+        if (auto* dyn = DrawnFromDynamic(a_geo) ? a_geo->AsDynamicTriShape() : nullptr) {
             auto& d = dyn->GetDynamicTrishapeRuntimeData();
-            if (!d.dynamicData || d.dataSize < 16) {
+            const auto count = DynamicCount(dyn);
+            if (!d.dynamicData || count == 0) {
                 return std::nullopt;
             }
             s.dynamic = true;
             s.stride = 16;
-            s.count = d.dataSize / 16;
+            s.count = count;
             RE::BSSpinLockGuard guard(d.lock);
             const auto* src = static_cast<const std::uint8_t*>(d.dynamicData);
             s.origBytes.assign(src, src + static_cast<std::size_t>(s.count) * 16);
@@ -1213,14 +1363,18 @@ namespace
             Shape sh;
             sh.name = geo->name.c_str();
             sh.geometry.reset(geo);
-            bool ok = geo->AsDynamicTriShape() ? PrepareDynamic(sh, a_actor, geo->AsDynamicTriShape()) : PrepareStatic(sh, a_actor, geo);
+            const bool fromDynamic = DrawnFromDynamic(geo);
+            bool ok = fromDynamic ? PrepareDynamic(sh, a_actor, geo->AsDynamicTriShape()) : PrepareStatic(sh, a_actor, geo);
             if (ok && !Sane(sh)) {
                 Restore(sh);   // positions that cannot be on this NPC: never write them back
                 ok = false;
             }
+            const char* how = fromDynamic ? "drawn from its dynamic array"
+                              : geo->AsDynamicTriShape() ? "a dynamic shape the game draws from its skin partition"
+                                                         : "drawn from its skin partition";
             logger::info("hair: [{:08X}] '{}': {} {} vertices ({}, {} bytes each{}){}", id, sh.name, ok ? "prepared" : "could not prepare",
-                sh.count, sh.dynamic ? "dynamic" : "static", sh.stride,
-                sh.dynamic ? (sh.fod ? ", with a morph base" : ", no morph base") : "", ok ? "" : ": left as it is");
+                sh.count, how, sh.stride, sh.dynamic ? (sh.fod ? ", with a morph base" : ", no morph base") : "",
+                ok ? "" : ": left as it is");
             if (ok) {
                 CapturePose(sh, a_actor, true);
                 e.shapes.push_back(std::move(sh));
@@ -1257,7 +1411,7 @@ namespace
     // a_log: write what came in and what each mesh got, then look again shortly after (see ScheduleCheck).
     bool ApplyTo(RE::Actor* a_actor, const Hair::Bend& a_b, bool a_log = false)
     {
-        const auto cands = Candidates(a_actor);
+        const auto cands = Candidates(a_actor, NamesMore(a_b));
         LogCandidates(a_actor, cands);
         auto* e = EditedFor(a_actor, Selected(cands, a_b));
         if (!e) {
@@ -1340,7 +1494,7 @@ namespace
                 if (auto* dyn = s.geometry ? s.geometry->AsDynamicTriShape() : nullptr) {
                     auto& d = dyn->GetDynamicTrishapeRuntimeData();
                     RE::BSSpinLockGuard guard(d.lock);
-                    if (d.dynamicData && d.dataSize >= s.lastWritten.size()) {
+                    if (d.dynamicData && DynamicCount(dyn) == s.count) {
                         compare(static_cast<const std::uint8_t*>(d.dynamicData));
                     }
                 }
@@ -1429,7 +1583,7 @@ namespace
         if (a_onlyIfNew) {
             const auto it = g_edited.find(a_actor->GetFormID());
             if (it != g_edited.end()) {
-                const auto geos = Selected(Candidates(a_actor), *bend);
+                const auto geos = Selected(Candidates(a_actor, NamesMore(*bend)), *bend);
                 bool same = it->second.shapes.size() == geos.size();
                 for (const auto& sh : it->second.shapes) {
                     same = same && std::find(geos.begin(), geos.end(), sh.geometry.get()) != geos.end();
@@ -1610,6 +1764,7 @@ namespace Hair
     void OnPreLoadGame()
     {
         g_worldReady = false;
+        ShowAll();
         HairView::End(false);
         std::vector<RE::FormID> ids;
         for (const auto& [id, e] : g_edited) {
@@ -1620,6 +1775,7 @@ namespace Hair
         }
         g_failed.clear();
         g_listed.clear();
+        g_listedMore.clear();
         g_target = {};
     }
 
@@ -1665,6 +1821,7 @@ namespace Hair
             if (auto it = g_edited.find(actor->GetFormID()); it != g_edited.end()) {
                 it->second.poseStale = true;   // read the pose the NPC stands in now
             }
+            LogCandidates(actor, Candidates(actor, true));   // every mesh on the NPC, once per session
         }
         // Every change is applied; the log gets one of them at most every 0.3 s (and the first), so a drag does not
         // flood it. Save logs the final values.
@@ -1704,10 +1861,12 @@ namespace Hair
             b.side, b.lift, b.spread, b.start, b.strands);
     }
 
+    void EndPreview();
+
     void Revert()
     {
-        g_target.previewing = true;   // so EndSession restores
-        EndSession();
+        g_target.previewing = true;   // so EndPreview restores
+        EndPreview();                 // hair mode goes on: meshes hidden for testing stay hidden
     }
 
     void Reset()
@@ -1749,7 +1908,50 @@ namespace Hair
         logger::info("hair: removed {}", a_key);
     }
 
-    void EndSession()
+    void ShowAll()
+    {
+        if (g_testHidden.empty()) {
+            return;
+        }
+        for (auto& t : g_testHidden) {
+            if (t.obj) {
+                t.obj->SetAppCulled(t.wasCulled);
+            }
+        }
+        logger::info("hair: {} mesh(es) hidden for testing shown again", g_testHidden.size());
+        g_testHidden.clear();
+    }
+
+    void HideMesh(const json& a_req)
+    {
+        auto* actor = TargetActor();
+        if (!actor || !actor->Is3DLoaded() || !a_req.is_object()) {
+            return;
+        }
+        const auto key = a_req.value("key", std::string());
+        const bool hide = a_req.value("hide", true);
+        const auto cands = Candidates(actor, true);
+        LogCandidates(actor, cands);
+        for (const auto& c : cands) {
+            if (c.key != key || !c.geo) {
+                continue;
+            }
+            const auto it = std::find_if(g_testHidden.begin(), g_testHidden.end(), [&](const TestHidden& t) { return t.obj.get() == c.geo; });
+            if (hide && it == g_testHidden.end()) {
+                g_testHidden.push_back({ RE::NiPointer<RE::NiAVObject>(c.geo), c.geo->GetAppCulled() });
+                c.geo->SetAppCulled(true);
+            } else if (!hide && it != g_testHidden.end()) {
+                c.geo->SetAppCulled(it->wasCulled);
+                g_testHidden.erase(it);
+            }
+            logger::info("hair: [{:08X}] '{}' {} for testing", actor->GetFormID(), c.label, hide ? "hidden" : "shown again");
+            return;
+        }
+        logger::info("hair: [{:08X}] no mesh '{}' to {}", actor->GetFormID(), key, hide ? "hide" : "show");
+    }
+
+    // An unsaved preview goes back to what is saved, or to the NPC's own hair.
+    void EndPreview()
     {
         if (!g_target.previewing) {
             return;
@@ -1770,6 +1972,12 @@ namespace Hair
             g_target.current = {};
             RestoreActor(actor->GetFormID());
         }
+    }
+
+    void EndSession()
+    {
+        ShowAll();   // meshes hidden to find out which is which come back whenever hair mode ends
+        EndPreview();
     }
 
     RE::Actor* Target() { return TargetActor(); }
@@ -1798,11 +2006,13 @@ namespace Hair
         json meshes = json::array();
         std::size_t shapes = 0;
         if (loaded) {
-            const auto cands = Candidates(actor);
+            const auto cands = Candidates(actor, true);
             const auto chosen = Selected(cands, g_target.current);
             for (const auto& c : cands) {
                 shapes += c.hairPart ? 1 : 0;
-                meshes.push_back({ { "key", c.key }, { "label", c.label }, { "hair", c.hairPart }, { "hidden", c.hidden },
+                const bool testHidden = TestHiddenNow(c.geo);
+                meshes.push_back({ { "key", c.key }, { "label", c.label }, { "hair", c.hairPart }, { "more", c.more },
+                    { "hidden", c.hidden && !testHidden }, { "testHidden", testHidden },
                     { "selected", std::find(chosen.begin(), chosen.end(), c.geo) != chosen.end() } });
             }
         }
