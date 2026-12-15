@@ -25,7 +25,8 @@ namespace Hair
         float start = 40.0f;   // where the bend starts: % of the hair's length from the top (5-95)
         float blend = 8.0f;    // how far below that the full offset is reached (game units, 1-40)
         std::string strands = "front";   // front | back | all
-        std::vector<std::string> meshes;  // the meshes it goes on ("hair:<name>", "worn:<name>"); none = the hair that shows
+        std::vector<std::string> meshes;  // the meshes it goes on ("hair:<name>", "worn:<name>")
+        bool meshesChosen = false;        // the user chose them (an empty choice is none); otherwise: the hair that shows
     };
 
     void OnDataLoaded();      // load the saved bends; watch NPCs loading

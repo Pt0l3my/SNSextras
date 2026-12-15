@@ -12,6 +12,29 @@ namespace
 
     // game thread
     bool g_ownCamera = false;                     // we turned the free camera on, so we turn it off
+    std::optional<bool> g_autoVanity;             // the game's own idle camera switch, while hair mode holds it off
+
+    // The game's auto-vanity camera (it starts circling the player after a while without input) runs off the camera
+    // update this mode calls while the game is paused. It is held off while the hair camera is on and put back after.
+    void HoldAutoVanity(RE::PlayerCamera* a_cam, bool a_hold)
+    {
+        auto& d = a_cam->GetRuntimeData2();
+        if (a_hold) {
+            if (!g_autoVanity) {
+                g_autoVanity = d.allowAutoVanityMode;
+            }
+            d.allowAutoVanityMode = false;
+            d.idleTimer = std::max(d.idleTimer, 60.0f);
+        } else if (g_autoVanity) {
+            d.allowAutoVanityMode = *g_autoVanity;
+            g_autoVanity.reset();
+        }
+    }
+
+    bool InAutoVanity(RE::PlayerCamera* a_cam)
+    {
+        return a_cam && a_cam->currentState && a_cam->currentState->id == RE::CameraState::kAutoVanity;
+    }
     RE::NiPointer<RE::NiPointLight> g_light;
     RE::ActorHandle g_lightActor;
     RE::FormID g_lightActorId = 0;
@@ -47,6 +70,13 @@ namespace
         auto* cam = RE::PlayerCamera::GetSingleton();
         if (cam && cam->IsInFreeCameraMode()) {
             cam->ToggleFreeCameraMode(false);
+        }
+        if (cam && InAutoVanity(cam)) {
+            cam->ForceThirdPerson();   // the idle camera got in anyway: back behind the player
+            logger::info("hair: the game's idle camera had taken over; back to the third-person camera");
+        }
+        if (cam) {
+            HoldAutoVanity(cam, false);
             if (a_update) {
                 cam->Update();
             }
@@ -59,6 +89,10 @@ namespace
         auto* cam = RE::PlayerCamera::GetSingleton();
         if (!cam) {
             return;
+        }
+        HoldAutoVanity(cam, true);
+        if (InAutoVanity(cam)) {
+            cam->ForceThirdPerson();   // leave the idle camera before taking the free one
         }
         if (!cam->IsInFreeCameraMode()) {
             cam->ToggleFreeCameraMode(false);
@@ -206,9 +240,16 @@ namespace HairView
         // or one left over from an older version), the game's camera comes back.
         g_ownCamera = false;
         auto* cam = RE::PlayerCamera::GetSingleton();
+        if (cam) {
+            HoldAutoVanity(cam, false);
+        }
         if (cam && cam->IsInFreeCameraMode()) {
             cam->ToggleFreeCameraMode(false);
             logger::info("hair: the free camera was on after the save loaded; the game's camera is back");
+        }
+        if (cam && InAutoVanity(cam)) {
+            cam->ForceThirdPerson();
+            logger::info("hair: the idle (auto-vanity) camera was on after the save loaded; back to the third-person camera");
         }
     }
 

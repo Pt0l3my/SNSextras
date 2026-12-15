@@ -194,11 +194,14 @@ each command is echoed to the console as `[script name] command`.
    - **Strands:** only the hair hanging in front of the head (over the chest; the default), only behind it, or all.
    - **Meshes to bend:** the hairstyle's meshes, and the meshes of what the NPC wears on the head. A hood or wig that
      takes the hair slot hides the NPC's own hair; the hair you then see belongs to that item, so tick its hair mesh
-     (the panel says when the NPC's own hair is hidden). The choice is saved with the fix.
+     (the panel says when the NPC's own hair is hidden). The choice is saved with the fix; with every box unticked,
+     nothing is bent. Items worn in the head, hair, long hair, circlet and ears slots are listed.
    - With the mouse over any slider, the arrow keys move it one step (five with Shift).
 4. **Camera:** turn it on (or move any slider) to look at the NPC from anywhere: **Orbit** goes around them (0 is in
    front), **Height** moves the view up or down from the head, **Zoom** is the distance, **Tilt** looks down from
-   above. Off, or leaving hair mode, gives the game's camera back (it is the game's free camera, as `tfc`).
+   above. Off, or leaving hair mode, gives the game's camera back (it is the game's free camera, as `tfc`). While it is
+   on, the game's idle (auto-vanity) camera is held off; if it ever takes over anyway, or a save loads into the free or
+   idle camera, the third-person camera comes back.
    **Light:** a light of SNSextras' own on the NPC while hair mode is on: **Brightness**, **Direction** (0 is in front
    of them), **Height** and **Warmth**.
 5. **Save** keeps it. **Revert** puts every value of the Hair tab back to what is saved (or the defaults), **Center**
@@ -254,6 +257,12 @@ OCum section ("### Cum covering") already lists where the cum is, the replaced 0
 
 Limits: the ambient cue, when shown, still reaches everyone nearby, sight or not; set it to `hidden` to rely on the
 sight-gated bio facts alone. The bio check looks at the marked person DeD picks (the nearest one in the cell).
+
+## Other mods: the page message
+
+When the page opens and closes, SNSextras sends an SKSE message (sender `SNSextras`, type `'SXPG'` = `0x53585047`, data:
+one `bool`, true = open). SNChatbox 1.2.2 and later hide their chat box while the page is open; any SKSE plugin can listen
+with `RegisterListener("SNSextras", ...)`.
 
 ## Maintenance
 

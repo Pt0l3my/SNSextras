@@ -105,6 +105,7 @@ namespace
         b.blend = Num(a_j, "blend", 8.0f, 1.0f, 40.0f);
         const auto strands = a_j.value("strands", std::string("front"));
         b.strands = (strands == "back" || strands == "all") ? strands : "front";
+        b.meshesChosen = a_j.value("meshesChosen", false);
         if (const auto it = a_j.find("meshes"); it != a_j.end() && it->is_array()) {
             for (const auto& m : *it) {
                 if (m.is_string() && b.meshes.size() < 64) {
@@ -120,7 +121,7 @@ namespace
     json ToJson(const Hair::Bend& a_b)
     {
         return { { "front", a_b.front }, { "side", a_b.side }, { "lift", a_b.lift }, { "spread", a_b.spread }, { "start", a_b.start },
-            { "blend", a_b.blend }, { "strands", a_b.strands }, { "meshes", a_b.meshes } };
+            { "blend", a_b.blend }, { "strands", a_b.strands }, { "meshes", a_b.meshes }, { "meshesChosen", a_b.meshesChosen } };
     }
 
     bool IsZero(const Hair::Bend& a_b) { return a_b.front == 0.0f && a_b.side == 0.0f && a_b.lift == 0.0f && a_b.spread == 0.0f; }
@@ -339,8 +340,7 @@ namespace
             out.push_back({ "hair:" + std::string(geo->name.c_str()), geo->name.c_str(), geo, true, IsHidden(geo) });
         }
         using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
-        static constexpr Slot kSlots[]{ Slot::kHead, Slot::kHair, Slot::kLongHair, Slot::kCirclet, Slot::kEars, Slot::kModMouth,
-            Slot::kModNeck, Slot::kModMisc1, Slot::kModFaceJewelry, Slot::kModMisc2 };
+        static constexpr Slot kSlots[]{ Slot::kHead, Slot::kHair, Slot::kLongHair, Slot::kCirclet, Slot::kEars };
         std::vector<RE::TESObjectARMO*> armors;
         for (const auto slot : kSlots) {
             if (auto* armor = a_actor->GetWornArmor(slot, true); armor && std::find(armors.begin(), armors.end(), armor) == armors.end()) {
@@ -371,12 +371,12 @@ namespace
         return out;
     }
 
-    // The meshes a bend goes on: the ones it names, or, when it names none, the hair head part's meshes that show
-    // (all of them when none shows).
+    // The meshes a bend goes on: the ones the user chose (possibly none), or, with no choice made, the hair head part's
+    // meshes that show (all of them when none shows).
     std::vector<RE::BSGeometry*> Selected(const std::vector<Candidate>& a_cands, const Hair::Bend& a_b)
     {
         std::vector<RE::BSGeometry*> out;
-        if (!a_b.meshes.empty()) {
+        if (a_b.meshesChosen || !a_b.meshes.empty()) {   // the user's own choice, which may be none at all
             for (const auto& c : a_cands) {
                 if (std::binary_search(a_b.meshes.begin(), a_b.meshes.end(), c.key)) {
                     out.push_back(c.geo);
@@ -531,6 +531,16 @@ namespace
         return a_t * a_t * (3.0f - 2.0f * a_t);
     }
 
+    // A vertex's size in bytes, as the game itself keeps it in the descriptor's lowest four bits (in 4-byte units).
+    // CommonLib's VertexDesc::GetSize counts a position as 16 bytes even for half precision (8 bytes), which made every
+    // half-precision mesh (most armour, hoods included) read and write at the wrong place.
+    std::uint32_t VertexSize(const RE::BSGraphics::VertexDesc& a_desc)
+    {
+        std::uint64_t raw = 0;
+        std::memcpy(&raw, &a_desc, sizeof(raw));
+        return static_cast<std::uint32_t>(raw & 0xF) * 4;
+    }
+
     // Gives a skinned static hair mesh its own partition with a dynamic vertex buffer, on this NPC only.
     bool PrepareStatic(Shape& a_s, RE::Actor* a_actor, RE::BSGeometry* a_geo)
     {
@@ -550,8 +560,8 @@ namespace
         if (!desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_VERTEX)) {
             return false;   // positions live elsewhere (a dynamic shape)
         }
-        a_s.stride = desc.GetSize();
-        a_s.posOffset = desc.GetAttributeOffset(RE::BSGraphics::Vertex::Attribute::VA_POSITION);
+        a_s.stride = VertexSize(desc);
+        a_s.posOffset = 0;   // a static shape's position always leads its vertex
         a_s.full = desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_FULLPREC);
         a_s.count = partition->vertexCount;
         if (a_s.stride == 0 || a_s.count == 0) {
@@ -806,8 +816,8 @@ namespace
             if (!desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_VERTEX)) {
                 return std::nullopt;
             }
-            s.stride = desc.GetSize();
-            s.posOffset = desc.GetAttributeOffset(RE::BSGraphics::Vertex::Attribute::VA_POSITION);
+            s.stride = VertexSize(desc);
+            s.posOffset = 0;
             s.full = desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_FULLPREC);
             s.count = part->vertexCount;
             const auto* src = part->partitions[0].buffData->rawVertexData;
@@ -1364,7 +1374,7 @@ namespace Hair
         }
         const auto key = KeyOf(actor);
         const auto& b = g_target.current;
-        if (IsZero(b)) {
+        if (IsZero(b) || (b.meshesChosen && b.meshes.empty())) {
             Reset();   // nothing to keep
             return;
         }

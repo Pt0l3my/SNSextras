@@ -60,6 +60,11 @@
       "name": "CommonLibSSE-NG (the game's layouts)",
       "version": "550cc4fb9114649dcf526d1f3d73d710c5d7003b",
       "where": "The CommonLibSSE-NG source at the REF pinned in ports/commonlibsse-ng/portfile.cmake (include/RE/...). A game update that moves these layouts reaches SNSextras through a CommonLib update."
+    },
+    "snchatbox": {
+      "name": "SNChatbox",
+      "version": "1.2.2",
+      "where": "The SNChatbox source: src/main.cpp listens for the page message."
     }
   },
   "touchpoints": [
@@ -800,6 +805,22 @@
           "symbols": [
             "static NiPointLight* Create()",
             "void SetLightAttenuation(float a_radius)"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SNCHATBOX-HIDE",
+      "upstream": "snchatbox",
+      "kind": "provides",
+      "summary": "Page.cpp announces the page opening and closing with an SKSE message (sender SNSextras, type 'SXPG' = 0x53585047, one bool); SNChatbox hides its box while it is open",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/src/main.cpp",
+          "symbols": [
+            "constexpr std::uint32_t kSNSextrasPage = 0x53585047;",
+            "messaging->RegisterListener(\"SNSextras\", OnSNSextras);"
           ]
         }
       ]

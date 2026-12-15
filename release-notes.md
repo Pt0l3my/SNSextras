@@ -1,11 +1,9 @@
-SNSextras 1.5.3: hair under hoods and wigs, slider keys, the hotkey closes the page.
+SNSextras 1.5.4: hood and armour meshes bend properly, no-mesh choice, idle camera guard, SNChatbox hides.
 
-- **Hair hidden by what the NPC wears:** a hood or wig that takes the hair slot (as Serana's hood does) hides the NPC's own hair, and the hair you see is part of that item. The hair panel now lists **Meshes to bend**: the hairstyle's meshes and the meshes of everything worn on the head (hair, head, long hair, circlet, ears and the head mod slots), with "hidden" marked, and says when the NPC's own hair is hidden. Tick the item's hair mesh to bend it; the choice is saved with the fix.
-- **Revert** puts every value of the Hair tab back (pad, Lift, Spread, Bend starts, Blend, Strands, meshes) to what is saved, or to the defaults.
-- **Arrow keys on sliders:** with the mouse over any slider on the page, the arrow keys move it one step (five with Shift), no click needed.
-- **The page hotkey closes the page** too (not while typing in a text field; in hair mode it leaves hair mode, as Escape does).
-- **Camera safety:** a save that loads into the free camera (one made while the hair camera was on, for example) gets the game's camera back; hair mode no longer updates the camera while a save is loading.
-- **Hair log:** the meshes found (and whether each is hidden) are logged; the half-second check now compares with the newest write, so it no longer reports a "rebuild" that was just the next slider step.
-- Includes 1.5.2, 1.5.1 and 1.5.0 (hair fixes, camera and light, hotkey fix).
+- **Hood and other armour meshes no longer smear.** Most armour (hoods included) stores vertex positions at half precision; their vertex size was taken from a CommonLib helper that counts every position as full precision, so each vertex after the first was read and written at the wrong place, which stretched the mesh sideways. The size now comes from the game's own vertex description. Bending a hood's hair mesh works like bending hair.
+- **Meshes to bend:** unticking every box now really means none (it used to fall back to the defaults). Only items worn on the head are listed (head, hair, long hair, circlet, ears slots), not belt books and the like.
+- **Idle camera:** the game's auto-vanity camera (it circles the player after a while without input) could take over while the hair camera was on, and a save made then loaded back into it. It is now held off while the hair camera is on; if it takes over anyway, or a save loads into it or into the free camera, the third-person camera comes back.
+- **SNChatbox hides while the page is open:** the page announces opening and closing (an SKSE message other mods can listen to); SNChatbox 1.2.2 hides its box meanwhile.
+- Includes 1.5.3 (worn head gear meshes, full Revert, slider arrow keys, hotkey closes the page) and 1.5.0 to 1.5.2.
 
 **Updating from 1.1.x:** install with Replace, not Merge, or remove the old mod first. From 1.2.0 or later: install over it.

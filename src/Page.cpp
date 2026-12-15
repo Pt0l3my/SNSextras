@@ -37,6 +37,19 @@ namespace
         }
     }
 
+    // SNX:SNCHATBOX-HIDE: other SKSE plugins (SNChatbox) hear when this page opens and closes, to step out of its way:
+    // an SKSE message from "SNSextras", type 'SXPG', with one bool (true = open).
+    constexpr std::uint32_t kPageMessage = 0x53585047;   // 'SXPG'
+
+    void Announce(bool a_open)
+    {
+        static bool open;
+        open = a_open;
+        if (auto* messaging = SKSE::GetMessagingInterface()) {
+            messaging->Dispatch(kPageMessage, &open, sizeof(open), nullptr);
+        }
+    }
+
     bool ConsoleOpen()
     {
         auto* ui = RE::UI::GetSingleton();
@@ -237,6 +250,7 @@ namespace Page
     {
         g_opening = false;
         g_open = true;
+        Announce(true);
         if (g_host) {
             g_host->Call("snsxOpened", "");
         }
@@ -245,9 +259,13 @@ namespace Page
 
     void OnClosed()
     {
+        const bool wasOpen = g_open || g_opening;
         g_opening = false;
         g_open = false;
         g_closedAt = std::chrono::steady_clock::now();
+        if (wasOpen) {
+            Announce(false);
+        }
         Hair::EndSession();   // an unsaved hair preview goes back to what is saved
         HairView::End();      // the game's camera back, the hair light gone
         if (g_host) {
