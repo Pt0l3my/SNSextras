@@ -195,7 +195,9 @@ each command is echoed to the console as `[script name] command`.
    - **Meshes to bend:** the hairstyle's meshes, and the meshes of what the NPC wears on the head. A hood or wig that
      takes the hair slot hides the NPC's own hair; the hair you then see belongs to that item, so tick its hair mesh
      (the panel says when the NPC's own hair is hidden). The choice is saved with the fix; with every box unticked,
-     nothing is bent. Items worn in the head, hair, long hair, circlet and ears slots are listed.
+     nothing is bent. Items worn in the head, hair, long hair, circlet and ears slots are listed. The game can build
+     an item's model once per slot it covers (a hood in the head and hair slots is drawn twice, one copy over the
+     other); every copy is found, the row shows "×2", and ticking or hiding the row covers all copies.
    - **Every other mesh on this NPC** (under the list) opens every other skinned mesh the NPC has: worn items in any
      slot, the body, the face's other parts. If some strands do not move, they belong to a mesh that is not ticked:
      **Hide** next to a mesh hides it until you press **Show** or leave hair mode, so you can see which strands it

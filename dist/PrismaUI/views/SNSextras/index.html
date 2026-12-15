@@ -1312,7 +1312,8 @@
       var row = function (m) {
         return '<div class="hp-mesh' + (m.testHidden ? ' off' : '') + '"><label><input type="checkbox" data-mesh="' + esc(m.key) + '"' +
           (chosen.indexOf(m.key) >= 0 ? ' checked' : '') + '><span class="nm" title="' + esc(m.label) + '">' + esc(m.label) + '</span>' +
-          '<span class="tag">' + (m.hair ? 'hair' : m.more ? 'other' : 'worn') + (m.hidden ? ', hidden' : '') + '</span></label>' +
+          '<span class="tag"' + (m.copies > 1 ? ' title="The game draws this mesh ' + m.copies + ' times (one model per slot the item covers); all copies bend and hide together"' : '') + '>' +
+          (m.hair ? 'hair' : m.more ? 'other' : 'worn') + (m.copies > 1 ? ' ×' + m.copies : '') + (m.hidden ? ', hidden' : '') + '</span></label>' +
           '<button class="eye' + (m.testHidden ? ' on' : '') + '" data-eye="' + esc(m.key) + '" data-hidden="' + (m.testHidden ? 1 : 0) + '" title="' +
           (m.testHidden ? 'Show this mesh again' : 'Hide this mesh for a moment, to see which strands it holds (back when you leave hair mode)') + '">' +
           (m.testHidden ? 'Show' : 'Hide') + '</button></div>';
@@ -1520,7 +1521,7 @@
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
     var demo = {
-      version: '1.5.7', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
+      version: '1.5.8', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
       settings: {
         modules: { omnisight: true, dedCum: true, pregnancy: true, names: true },
         omnisight: { ostimScenes: true, dedMarks: true },
@@ -1537,7 +1538,7 @@
                         meshes: [{ key: 'hair:LongHair01', label: 'LongHair01', hair: true, hidden: true, selected: true },
                                  { key: 'hair:LongHair01Line', label: 'LongHair01Line', hair: true, hidden: true, selected: true },
                                  { key: 'worn:Hood', label: 'Hooded Cloak: Hood', hair: false, hidden: false, selected: false },
-                                 { key: 'worn:HoodHair', label: 'Hooded Cloak: HoodHair', hair: false, hidden: false, selected: false },
+                                 { key: 'worn:HoodHair', label: 'Hooded Cloak: HoodHair', hair: false, hidden: false, selected: false, copies: 2 },
                                  { key: 'more:Hooded Cloak Strands: FrontStrands', label: 'Hooded Cloak Strands: FrontStrands', hair: false, more: true, hidden: false, selected: false },
                                  { key: 'more:Farm Clothes: Body', label: 'Farm Clothes: Body', hair: false, more: true, hidden: false, selected: false },
                                  { key: 'more:BSFaceGenNiNodeSkinned: FemaleHeadNord', label: 'BSFaceGenNiNodeSkinned: FemaleHeadNord', hair: false, more: true, hidden: false, selected: false }],

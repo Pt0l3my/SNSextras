@@ -3,6 +3,7 @@
 #include "Config.h"
 #include "HairView.h"
 
+#include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <thread>
@@ -399,6 +400,51 @@ namespace
         return n;
     }
 
+    // The game names the node of a worn item's model "<item> (<item form ID>)[<n>]/<addon> (<addon form ID>) [<weight>%]",
+    // and can build one model per slot the item covers ([0], [1], ...): a hood in the head and hair slots is there
+    // twice, both drawn. Actor::VisitArmorAddon finds only the first, so every copy is looked up by its form IDs.
+    void CollectAddonCopies(RE::NiAVObject* a_root, RE::TESObjectARMO* a_armor, RE::TESObjectARMA* a_addon, std::vector<RE::BSGeometry*>& a_out)
+    {
+        const auto item = std::format("({:08X})[", a_armor->GetFormID());
+        const auto addon = std::format("({:08X})", a_addon->GetFormID());
+        std::function<void(RE::NiAVObject*)> walk = [&](RE::NiAVObject* a_obj) {
+            if (!a_obj) {
+                return;
+            }
+            const std::string_view name = a_obj->name.c_str() ? a_obj->name.c_str() : "";
+            if (const auto at = name.find(item); at != std::string_view::npos && name.find(addon, at + item.size()) != std::string_view::npos) {
+                CollectGeometry(a_obj, a_out);
+                return;
+            }
+            if (auto* node = a_obj->AsNode()) {
+                for (auto& child : node->GetChildren()) {
+                    walk(child.get());
+                }
+            }
+        };
+        walk(a_root);
+    }
+
+    // The worn item a node of that kind belongs to, by the form ID in its name (empty when it is not such a node).
+    std::string ItemOfNode(std::string_view a_name)
+    {
+        for (auto at = a_name.find('('); at != std::string_view::npos; at = a_name.find('(', at + 1)) {
+            if (at + 11 > a_name.size() || a_name[at + 9] != ')' || a_name[at + 10] != '[') {
+                continue;
+            }
+            std::uint32_t id = 0;
+            const auto hex = a_name.substr(at + 1, 8);
+            if (std::from_chars(hex.data(), hex.data() + hex.size(), id, 16).ec != std::errc{}) {
+                continue;
+            }
+            if (auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(id)) {
+                const char* n = armor->GetName();
+                return n && *n ? n : std::format("{:08X}", id);
+            }
+        }
+        return {};
+    }
+
     // Whether a bend names a mesh from the scan of the whole NPC (only then is that scan needed to apply it).
     bool NamesMore(const Hair::Bend& a_b)
     {
@@ -432,6 +478,7 @@ namespace
                         CollectGeometry(&a_obj, geos);
                     }
                 });
+                CollectAddonCopies(a_actor->Get3D(false), armor, addon, geos);   // every copy of the model, same key
                 for (auto* geo : geos) {
                     const bool known = std::any_of(out.begin(), out.end(), [&](const Candidate& c) { return c.geo == geo; });
                     if (!known) {
@@ -500,10 +547,12 @@ namespace
             if (const auto it = std::find_if(owner.begin(), owner.end(), [&](const auto& o) { return o.first == geo; }); it != owner.end()) {
                 from = it->second;
             } else {
-                for (auto* p = geo->parent; p; p = p->parent) {
+                for (auto* p = geo->parent; p && from.empty(); p = p->parent) {
+                    from = ItemOfNode(p->name.c_str() ? p->name.c_str() : "");   // another copy of a worn item's model
+                }
+                for (auto* p = geo->parent; p && from.empty(); p = p->parent) {
                     if (p->name.c_str() && *p->name.c_str()) {
                         from = p->name.c_str();
-                        break;
                     }
                 }
             }
@@ -550,10 +599,18 @@ namespace
     void LogCandidates(RE::Actor* a_actor, const std::vector<Candidate>& a_cands)
     {
         std::string line, others;
+        std::vector<std::string> done;
         for (const auto& c : a_cands) {
+            if (std::find(done.begin(), done.end(), c.key) != done.end()) {
+                continue;
+            }
+            done.push_back(c.key);
+            const auto copies = std::count_if(a_cands.begin(), a_cands.end(), [&](const Candidate& x) { return x.key == c.key; });
+            const auto many = copies > 1 ? std::format(", {} copies", copies) : std::string();
             auto& to = c.more ? others : line;
             to += std::format("{}'{}'{}", to.empty() ? "" : ", ", c.label,
-                c.more ? (c.hidden ? " (hidden)" : "") : std::format(" ({}{})", c.hairPart ? "hair" : "worn", c.hidden ? ", hidden" : ""));
+                c.more ? (c.hidden || !many.empty() ? std::format(" ({}{})", c.hidden ? "hidden" : "", many) : std::string())
+                       : std::format(" ({}{}{})", c.hairPart ? "hair" : "worn", c.hidden ? ", hidden" : "", many));
         }
         auto& last = g_listed[a_actor->GetFormID()];
         if (line != last) {
@@ -1932,7 +1989,9 @@ namespace Hair
         const bool hide = a_req.value("hide", true);
         const auto cands = Candidates(actor, true);
         LogCandidates(actor, cands);
-        for (const auto& c : cands) {
+        int n = 0;
+        std::string label;
+        for (const auto& c : cands) {   // every copy of the mesh
             if (c.key != key || !c.geo) {
                 continue;
             }
@@ -1944,10 +2003,15 @@ namespace Hair
                 c.geo->SetAppCulled(it->wasCulled);
                 g_testHidden.erase(it);
             }
-            logger::info("hair: [{:08X}] '{}' {} for testing", actor->GetFormID(), c.label, hide ? "hidden" : "shown again");
-            return;
+            label = c.label;
+            ++n;
         }
-        logger::info("hair: [{:08X}] no mesh '{}' to {}", actor->GetFormID(), key, hide ? "hide" : "show");
+        if (n) {
+            logger::info("hair: [{:08X}] '{}' {} for testing{}", actor->GetFormID(), label, hide ? "hidden" : "shown again",
+                n > 1 ? std::format(" ({} copies)", n) : "");
+        } else {
+            logger::info("hair: [{:08X}] no mesh '{}' to {}", actor->GetFormID(), key, hide ? "hide" : "show");
+        }
     }
 
     // An unsaved preview goes back to what is saved, or to the NPC's own hair.
@@ -2008,12 +2072,23 @@ namespace Hair
         if (loaded) {
             const auto cands = Candidates(actor, true);
             const auto chosen = Selected(cands, g_target.current);
+            // One row per key: copies of the same mesh (a worn item's model built once per slot) bend and hide together.
+            std::unordered_map<std::string, std::size_t> row;
             for (const auto& c : cands) {
                 shapes += c.hairPart ? 1 : 0;
                 const bool testHidden = TestHiddenNow(c.geo);
-                meshes.push_back({ { "key", c.key }, { "label", c.label }, { "hair", c.hairPart }, { "more", c.more },
-                    { "hidden", c.hidden && !testHidden }, { "testHidden", testHidden },
-                    { "selected", std::find(chosen.begin(), chosen.end(), c.geo) != chosen.end() } });
+                const bool selected = std::find(chosen.begin(), chosen.end(), c.geo) != chosen.end();
+                if (const auto it = row.find(c.key); it != row.end()) {
+                    auto& m = meshes[it->second];
+                    m["copies"] = m["copies"].get<int>() + 1;
+                    m["hidden"] = m["hidden"].get<bool>() && c.hidden && !testHidden;
+                    m["testHidden"] = m["testHidden"].get<bool>() || testHidden;
+                    m["selected"] = m["selected"].get<bool>() || selected;
+                    continue;
+                }
+                row.emplace(c.key, meshes.size());
+                meshes.push_back({ { "key", c.key }, { "label", c.label }, { "hair", c.hairPart }, { "more", c.more }, { "copies", 1 },
+                    { "hidden", c.hidden && !testHidden }, { "testHidden", testHidden }, { "selected", selected } });
             }
         }
         std::size_t edited = 0;
