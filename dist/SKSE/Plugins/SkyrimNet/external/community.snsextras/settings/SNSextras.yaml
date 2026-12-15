@@ -3,20 +3,20 @@
 # settings, module switches and the mods it found on its own page; this page opens it.
 plugin:
   name: "SNSextras"
-  version: "1.5.0"
-  description: "SNSextras 1.5.0. Its settings, the mods it found with their versions, and a switch per module are on the SNSextras page, which opens in the game: flip the switch below (it opens as soon as you close SkyrimNet's dashboard), or press the hotkey set below."
+  version: "1.5.1"
+  description: "SNSextras 1.5.1. Its settings, the mods it found with their versions, and a switch per module are on the SNSextras page, which opens in the game: press the hotkey set below, or flip the switch below, press Save and close SkyrimNet's dashboard."
 
 schema:
   fields:
     - name: "Open the SNSextras page"
       path: "page.open"
       type: "bool"
-      description: "Works like a button: flip it either way, and the SNSextras page opens in the game as soon as SkyrimNet's dashboard is closed. Whether it shows on or off means nothing."
+      description: "SkyrimNet's plugin pages cannot show buttons, so this switch stands in for one: flip it either way, press Save, and close the dashboard; the SNSextras page opens. Whether it shows on or off means nothing."
       defaultValue: false
       category: "SNSextras page"
     - name: "Hotkey for the SNSextras page"
       path: "page.hotkey"
       type: "hotkey"
-      description: "Opens and closes the SNSextras page in the game (not while SkyrimNet's chat or the console is open). Unset by default."
+      description: "Opens the SNSextras page in the game (not while SkyrimNet's chat or the console is open). Press Save after setting it; it works at once, no restart. Unset by default."
       defaultValue: 0
       category: "SNSextras page"

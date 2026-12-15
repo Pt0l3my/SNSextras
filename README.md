@@ -56,9 +56,13 @@ All settings are on SNSextras' own page in the game, drawn by Magelight UI, or b
 installed. SkyrimNet's own Settings page cannot grey out settings or show live information, so its
 **Settings > Plugins > SNSextras** entry only shows the version and opens the page:
 
-- **Open the SNSextras page:** works like a button. Flip it either way and the page opens as soon as you close
-  SkyrimNet's dashboard.
-- **Hotkey for the SNSextras page:** opens and closes it in the game. Unset by default.
+- **Open the SNSextras page:** stands in for a button. Flip it either way, press Save, and the page opens as soon as
+  you close SkyrimNet's dashboard.
+- **Hotkey for the SNSextras page:** opens it in the game. Unset by default. SkyrimNet's Settings page keeps changes
+  until you press **Save** there.
+
+SkyrimNet's plugin pages can only show switches, sliders, lists, hotkeys and text boxes (its dashboard has no button
+for plugins), which is why opening the page is a switch.
 
 The page has eight tabs:
 
@@ -174,21 +178,29 @@ each command is echoed to the console as `[script name] command`.
 
 ### Hair fixes
 
-1. Look at the NPC so the crosshair is on them, and open the SNSextras page (or click the NPC with the console open,
-   close the console, open the page and press **Use console selection**). The **Hair** tab shows who is targeted.
-2. Press **Adjust hair**. The window steps aside and a small panel appears; the NPC stays in view, so position the
-   camera before opening the page (⇆ moves the panel to the other side).
+1. Aim at the NPC: the last NPC the crosshair rested on is the Hair tab's NPC, also when the page is opened later from
+   the hotkey or SkyrimNet's dashboard. Or click the NPC with the console open, close the console, open the page and
+   press **Use console selection**.
+2. Press **Adjust hair**. The window steps aside and a small panel appears with three tabs, Hair, Camera and Light
+   (⇆ moves the panel to the other side).
 3. Drag on the pad: up moves the hair's ends to the NPC's front (out of the chest), down to its back, left and right
    to the NPC's own left and right. The arrow keys nudge (Shift for bigger steps). Every change shows on the NPC at
    once.
    - **Lift** raises or lowers the ends. **Spread** moves strands away from the NPC's centre line on both sides.
    - **Bend starts** is where the bend begins, as a share of the hair's length from the top: above it nothing
-     moves, below it the hair moves a little at first and the full amount at its lowest point.
+     moves. **Blend** is how far below that the hair moves the full amount (8 units by default); everything lower,
+     a strand over the chest as much as the longest strand, moves by the same amount.
    - **Strands:** only the hair hanging in front of the head (over the chest; the default), only behind it, or all.
-4. **Save** keeps it. **Revert** goes back to what is saved, **Center** back to the original hair (saving that removes
+4. **Camera:** turn it on (or move any slider) to look at the NPC from anywhere: **Orbit** goes around them (0 is in
+   front), **Height** moves the view up or down from the head, **Zoom** is the distance, **Tilt** looks down from
+   above. Off, or leaving hair mode, gives the game's camera back (it is the game's free camera, as `tfc`).
+   **Light:** a light of SNSextras' own on the NPC while hair mode is on: **Brightness**, **Direction** (0 is in front
+   of them), **Height** and **Warmth**.
+5. **Save** keeps it. **Revert** goes back to what is saved, **Center** back to the original hair (saving that removes
    the fix). **Done**, or Escape, leaves the panel; unsaved changes are dropped.
 
-How: the DLL finds the NPC's hair in its face node (the hair head part and its extra parts), gives that NPC its own
+How: the DLL finds the NPC's hair in its face node (the hair head part and all its extra parts, every mesh of them),
+measures them together in the NPC's own space, gives that NPC its own
 copy of the hair mesh's skin partition (the game's own deep copy, as RaceMenu does for body morphs) with a vertex
 buffer it can rewrite, and moves the vertices below the bend. Other NPCs with the same hairstyle, and the mesh on
 disk, are not touched. Fixes are kept in `Data/SKSE/Plugins/SNSextras_Hair.json` by plugin and form ID, so they

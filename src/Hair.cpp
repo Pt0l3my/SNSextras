@@ -1,6 +1,7 @@
 #include "Hair.h"
 
 #include "Config.h"
+#include "HairView.h"
 
 #include <filesystem>
 #include <fstream>
@@ -101,6 +102,7 @@ namespace
         b.lift = Num(a_j, "lift", 0.0f, -20.0f, 20.0f);
         b.spread = Num(a_j, "spread", 0.0f, -20.0f, 20.0f);
         b.start = Num(a_j, "start", 40.0f, 5.0f, 95.0f);
+        b.blend = Num(a_j, "blend", 8.0f, 1.0f, 40.0f);
         const auto strands = a_j.value("strands", std::string("front"));
         b.strands = (strands == "back" || strands == "all") ? strands : "front";
         return b;
@@ -109,7 +111,7 @@ namespace
     json ToJson(const Hair::Bend& a_b)
     {
         return { { "front", a_b.front }, { "side", a_b.side }, { "lift", a_b.lift }, { "spread", a_b.spread }, { "start", a_b.start },
-            { "strands", a_b.strands } };
+            { "blend", a_b.blend }, { "strands", a_b.strands } };
     }
 
     bool IsZero(const Hair::Bend& a_b) { return a_b.front == 0.0f && a_b.side == 0.0f && a_b.lift == 0.0f && a_b.spread == 0.0f; }
@@ -170,20 +172,23 @@ namespace
         RE::NiPointer<RE::NiSkinInstance> skin;
         RE::NiPointer<RE::NiSkinPartition> original;   // the shared partition, put back on reset
         RE::NiPointer<RE::NiSkinPartition> copy;       // this NPC's own partition
-        W::ID3D11Buffer* buffer = nullptr;                // the copy's dynamic vertex buffer (owned by its partitions)
+        W::ID3D11Buffer* buffer = nullptr;             // the copy's dynamic vertex buffer (owned by its partitions)
         std::vector<std::uint8_t> origBytes;           // original vertices (static: raw vertex data; dynamic: float4s)
         std::uint32_t count = 0, stride = 0, posOffset = 0;
         bool full = true;
-        RE::NiPoint3 up{ 0, 0, 1 }, front{ 0, 1, 0 }, right{ 1, 0, 0 };   // the NPC's axes in this mesh's space
-        float hMin = 0.0f, hMax = 0.0f;                // height range of the hair along "up"
-        float fCenter = 0.0f, sCenter = 0.0f;          // the head's centre (front/back, sideways), from the scalp
-        float fBand = 1.0f;                            // width of the soft edge between front and back strands
+        RE::NiTransform toActor;                       // this mesh's skin space -> the NPC's own space (+Y front, +Z up)
+        RE::NiTransform fromActor;                     // the inverse, for the offsets
     };
 
+    // Measured over all of a hairstyle's meshes together, in the NPC's own space, so a hairstyle split into several
+    // meshes (main hair, front strands, extra parts) bends as one.
     struct Edited
     {
         RE::ActorHandle actor;
         std::vector<Shape> shapes;
+        float hMin = 0.0f, hMax = 0.0f;     // height range of all the hair
+        float fCenter = 0.0f, sCenter = 0.0f;   // the head's centre (front/back, sideways), from the scalp
+        float fBand = 1.0f;                 // width of the soft edge between front and back strands
     };
 
     std::unordered_map<RE::FormID, Edited> g_edited;   // game thread
@@ -197,6 +202,27 @@ namespace
     };
     Target g_target;   // game thread
 
+    void CollectGeometry(RE::NiAVObject* a_obj, std::vector<RE::BSGeometry*>& a_out)
+    {
+        if (!a_obj) {
+            return;
+        }
+        if (auto* geo = a_obj->AsGeometry()) {
+            if (std::find(a_out.begin(), a_out.end(), geo) == a_out.end()) {
+                a_out.push_back(geo);
+            }
+            return;
+        }
+        if (auto* node = a_obj->AsNode()) {
+            for (auto& child : node->GetChildren()) {
+                CollectGeometry(child.get(), a_out);
+            }
+        }
+    }
+
+    // Every mesh of the NPC's hairstyle: the hair head part and all its extra parts (whatever type the hairstyle
+    // gives them), found by editor ID in the face node, as the game names them. A part that came in as a node with
+    // several meshes contributes all of them, and so does every object of that name.
     std::vector<RE::BSGeometry*> HairGeometries(RE::Actor* a_actor)
     {
         std::vector<RE::BSGeometry*> out;
@@ -206,18 +232,38 @@ namespace
         if (!face || !hair) {
             return out;
         }
-        std::vector<RE::BGSHeadPart*> parts{ hair };
-        for (auto* extra : hair->extraParts) {
-            if (extra && extra->type.all(RE::BGSHeadPart::HeadPartType::kHair)) {
-                parts.push_back(extra);
+        std::vector<std::string> names;
+        std::function<void(RE::BGSHeadPart*)> addPart = [&](RE::BGSHeadPart* a_part) {
+            if (!a_part || a_part->formEditorID.empty()) {
+                return;
             }
-        }
-        for (auto* part : parts) {
-            if (auto* obj = face->GetObjectByName(part->formEditorID); obj) {
-                if (auto* geo = obj->AsGeometry(); geo) {
-                    out.push_back(geo);
+            const std::string name = a_part->formEditorID.c_str();
+            if (std::find(names.begin(), names.end(), name) != names.end()) {
+                return;
+            }
+            names.push_back(name);
+            for (auto* extra : a_part->extraParts) {
+                addPart(extra);
+            }
+        };
+        addPart(hair);
+        std::function<void(RE::NiAVObject*)> walk = [&](RE::NiAVObject* a_obj) {
+            if (!a_obj) {
+                return;
+            }
+            const std::string_view name = a_obj->name.c_str();
+            if (std::find(names.begin(), names.end(), name) != names.end()) {
+                CollectGeometry(a_obj, out);
+                return;
+            }
+            if (auto* node = a_obj->AsNode()) {
+                for (auto& child : node->GetChildren()) {
+                    walk(child.get());
                 }
             }
+        };
+        for (auto& child : face->GetChildren()) {
+            walk(child.get());
         }
         return out;
     }
@@ -240,26 +286,31 @@ namespace
 
     float Dot(const RE::NiPoint3& a, const RE::NiPoint3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
-    // The NPC's axes (+Y front, +X right, +Z up in the actor's own space, as for every actor at heading 0) in the
-    // mesh's skin space: actor root -> the skin's root parent (both world rotations from the same update) -> skin.
-    bool Axes(Shape& a_s, RE::Actor* a_actor, RE::NiSkinInstance* a_skin)
+    // Skin space -> the NPC's own space: skin -> the skin's root parent (inverse bind) -> world -> the NPC's root.
+    // Both world transforms come from the same update, so this holds even when the NPC was moved or turned since.
+    // Every actor faces +Y in its own space (heading 0 is north), +X is its right, +Z up.
+    bool UpdateTransform(Shape& a_s, RE::Actor* a_actor)
     {
-        RE::NiMatrix3 m;   // identity
+        RE::NiTransform m;   // identity
+        auto* skin = a_s.skin.get();
+        if (auto* data = skin ? skin->skinData.get() : nullptr; data) {
+            m = data->rootParentToSkin.Invert();
+        }
         auto* root = a_actor ? a_actor->Get3D() : nullptr;
-        auto* parent = a_skin ? a_skin->rootParent : nullptr;
+        auto* parent = skin ? skin->rootParent : nullptr;
         if (root && parent) {
-            m = parent->world.rotate.Transpose() * root->world.rotate;
+            m = root->world.Invert() * (parent->world * m);
         }
-        if (auto* data = a_skin ? a_skin->skinData.get() : nullptr; data) {
-            m = data->rootParentToSkin.rotate * m;
+        const auto& o = a_s.toActor;
+        bool changed = false;
+        for (int r = 0; r < 3 && !changed; ++r) {
+            for (int c = 0; c < 3 && !changed; ++c) {
+                changed = std::abs(o.rotate.entry[r][c] - m.rotate.entry[r][c]) > 0.001f;
+            }
         }
-        const auto right = Normalized(m * RE::NiPoint3{ 1, 0, 0 });
-        const auto front = Normalized(m * RE::NiPoint3{ 0, 1, 0 });
-        const auto up = Normalized(m * RE::NiPoint3{ 0, 0, 1 });
-        const bool changed = Dot(front, a_s.front) < 0.999f || Dot(up, a_s.up) < 0.999f || Dot(right, a_s.right) < 0.999f;
-        a_s.right = right;
-        a_s.front = front;
-        a_s.up = up;
+        changed = changed || std::abs(o.scale - m.scale) > 0.001f || (o.translate - m.translate).Length() > 0.05f;
+        a_s.toActor = m;
+        a_s.fromActor = m.Invert();
         return changed;
     }
 
@@ -287,34 +338,41 @@ namespace
         std::memcpy(p, h, sizeof(h));
     }
 
-    // Height range, and the head's centre from the scalp (the top 15% of the hair).
-    void Measure(Shape& a_s)
+    RE::NiPoint3 ReadActor(const Shape& a_s, const std::uint8_t* a_vertex) { return a_s.toActor * ReadPos(a_s, a_vertex); }
+
+    RE::NiPoint3 ReadActor(const Shape& a_s, const std::uint8_t* a_vertex);
+
+    // Height range of all the hair, and the head's centre from the scalp (the top 15% of the hair), in the NPC's space.
+    void MeasureAll(Edited& a_e)
     {
-        a_s.hMin = std::numeric_limits<float>::max();
-        a_s.hMax = std::numeric_limits<float>::lowest();
+        a_e.hMin = std::numeric_limits<float>::max();
+        a_e.hMax = std::numeric_limits<float>::lowest();
         float fMin = std::numeric_limits<float>::max(), fMax = std::numeric_limits<float>::lowest();
-        for (std::uint32_t i = 0; i < a_s.count; ++i) {
-            const auto v = ReadPos(a_s, a_s.origBytes.data() + static_cast<std::size_t>(i) * a_s.stride);
-            const float h = Dot(v, a_s.up), f = Dot(v, a_s.front);
-            a_s.hMin = std::min(a_s.hMin, h);
-            a_s.hMax = std::max(a_s.hMax, h);
-            fMin = std::min(fMin, f);
-            fMax = std::max(fMax, f);
-        }
-        const float top = a_s.hMax - (a_s.hMax - a_s.hMin) * 0.15f;
-        double fSum = 0.0, sSum = 0.0;
-        std::uint32_t n = 0;
-        for (std::uint32_t i = 0; i < a_s.count; ++i) {
-            const auto v = ReadPos(a_s, a_s.origBytes.data() + static_cast<std::size_t>(i) * a_s.stride);
-            if (Dot(v, a_s.up) >= top) {
-                fSum += Dot(v, a_s.front);
-                sSum += Dot(v, a_s.right);
-                ++n;
+        for (const auto& s : a_e.shapes) {
+            for (std::uint32_t i = 0; i < s.count; ++i) {
+                const auto v = ReadActor(s, s.origBytes.data() + static_cast<std::size_t>(i) * s.stride);
+                a_e.hMin = std::min(a_e.hMin, v.z);
+                a_e.hMax = std::max(a_e.hMax, v.z);
+                fMin = std::min(fMin, v.y);
+                fMax = std::max(fMax, v.y);
             }
         }
-        a_s.fCenter = n ? static_cast<float>(fSum / n) : (fMin + fMax) * 0.5f;
-        a_s.sCenter = n ? static_cast<float>(sSum / n) : 0.0f;
-        a_s.fBand = std::max(1.0f, (fMax - fMin) * 0.12f);
+        const float top = a_e.hMax - (a_e.hMax - a_e.hMin) * 0.15f;
+        double fSum = 0.0, sSum = 0.0;
+        std::uint64_t n = 0;
+        for (const auto& s : a_e.shapes) {
+            for (std::uint32_t i = 0; i < s.count; ++i) {
+                const auto v = ReadActor(s, s.origBytes.data() + static_cast<std::size_t>(i) * s.stride);
+                if (v.z >= top) {
+                    fSum += v.y;
+                    sSum += v.x;
+                    ++n;
+                }
+            }
+        }
+        a_e.fCenter = n ? static_cast<float>(fSum / static_cast<double>(n)) : (fMin + fMax) * 0.5f;
+        a_e.sCenter = n ? static_cast<float>(sSum / static_cast<double>(n)) : 0.0f;
+        a_e.fBand = std::max(1.0f, (fMax - fMin) * 0.12f);
     }
 
     float Smooth(float a_t)
@@ -405,8 +463,7 @@ namespace
             a_s.origBytes.clear();
             return false;
         }
-        Axes(a_s, a_actor, skin);
-        Measure(a_s);
+        UpdateTransform(a_s, a_actor);
         return true;
     }
 
@@ -428,51 +485,45 @@ namespace
             const auto* src = static_cast<const std::uint8_t*>(d.dynamicData);
             a_s.origBytes.assign(src, src + static_cast<std::size_t>(a_s.count) * 16);
         }
-        Axes(a_s, a_actor, a_dyn->GetGeometryRuntimeData().skinInstance.get());
-        Measure(a_s);
+        UpdateTransform(a_s, a_actor);
         return true;
     }
 
-    // Writes the bent vertices. Every vertex's weight is the product of: how far below the start height it is (0 there,
-    // 1 at the lowest point, smoothed), and which strands it belongs to (a soft edge at the head's centre). Vertices
-    // that share a position (UV seams) get the same weight, so the mesh never tears.
-    void Write(Shape& a_s, const Hair::Bend& a_b, RE::Actor* a_actor)
+    // Writes the bent vertices. A vertex moves by the full offset once it is "Blend" units below the height where the
+    // bend starts, and by a smoothly growing share of it in between, so every strand that reaches below that band (a
+    // strand over the chest as much as the longest one) moves by the same amount and the hair above never moves.
+    // "Strands" weighs in a soft edge at the head's centre. Vertices that share a position (UV seams) get the same
+    // weight, so the mesh never tears. Worked out in the NPC's own space, the offset turned back into the mesh's.
+    void Write(Shape& a_s, const Edited& a_e, const Hair::Bend& a_b)
     {
-        if (Axes(a_s, a_actor, a_s.skin.get())) {
-            Measure(a_s);   // the first look was before the NPC's 3D had its place in the world
-        }
         std::vector<std::uint8_t> bytes = a_s.origBytes;
-        const RE::NiPoint3 offset{
-            a_s.front.x * a_b.front + a_s.right.x * a_b.side + a_s.up.x * a_b.lift,
-            a_s.front.y * a_b.front + a_s.right.y * a_b.side + a_s.up.y * a_b.lift,
-            a_s.front.z * a_b.front + a_s.right.z * a_b.side + a_s.up.z * a_b.lift
-        };
-        const float h0 = a_s.hMax - (a_s.hMax - a_s.hMin) * (a_b.start / 100.0f);
-        const float span = std::max(h0 - a_s.hMin, 0.001f);
+        const float h0 = a_e.hMax - (a_e.hMax - a_e.hMin) * (a_b.start / 100.0f);
+        const float blend = std::max(a_b.blend, 0.5f);
         const int part = a_b.strands == "back" ? -1 : (a_b.strands == "all" ? 0 : 1);
+        const RE::NiMatrix3 back = a_s.fromActor.rotate;
+        const float backScale = a_s.fromActor.scale;
         if (!IsZero(a_b)) {
             for (std::uint32_t i = 0; i < a_s.count; ++i) {
                 auto* vertex = bytes.data() + static_cast<std::size_t>(i) * a_s.stride;
                 const auto v = ReadPos(a_s, vertex);
-                float w = Smooth((h0 - Dot(v, a_s.up)) / span);
+                const auto va = a_s.toActor * v;
+                float w = Smooth((h0 - va.z) / blend);
                 if (w <= 0.0f) {
                     continue;
                 }
                 if (part != 0) {
-                    const float inFront = Smooth((Dot(v, a_s.front) - a_s.fCenter + a_s.fBand) / (2.0f * a_s.fBand));
+                    const float inFront = Smooth((va.y - a_e.fCenter + a_e.fBand) / (2.0f * a_e.fBand));
                     w *= part > 0 ? inFront : 1.0f - inFront;
                     if (w <= 0.0f) {
                         continue;
                     }
                 }
-                RE::NiPoint3 d = offset;
+                float sideways = a_b.side;
                 if (a_b.spread != 0.0f) {
-                    const float side = std::clamp((Dot(v, a_s.right) - a_s.sCenter) / 1.5f, -1.0f, 1.0f);
-                    d.x += a_s.right.x * a_b.spread * side;
-                    d.y += a_s.right.y * a_b.spread * side;
-                    d.z += a_s.right.z * a_b.spread * side;
+                    sideways += a_b.spread * std::clamp((va.x - a_e.sCenter) / 1.5f, -1.0f, 1.0f);
                 }
-                WritePos(a_s, vertex, { v.x + d.x * w, v.y + d.y * w, v.z + d.z * w });
+                const RE::NiPoint3 d = (back * RE::NiPoint3{ sideways, a_b.front, a_b.lift }) * (backScale * w);
+                WritePos(a_s, vertex, { v.x + d.x, v.y + d.y, v.z + d.z });
             }
         }
 
@@ -573,10 +624,6 @@ namespace
             logger::info("hair: [{:08X}] '{}': {} {} vertices ({}, {} precision){}", id, s.name, ok ? "prepared" : "could not prepare",
                 s.count, s.dynamic ? "dynamic" : "static", s.full ? "full" : "half", ok ? "" : ": left as it is");
             if (ok) {
-                logger::info("hair: [{:08X}] '{}': height {:.1f} to {:.1f}, front ({:.2f} {:.2f} {:.2f}), up ({:.2f} {:.2f} {:.2f})", id, s.name,
-                    s.hMin, s.hMax, s.front.x, s.front.y, s.front.z, s.up.x, s.up.y, s.up.z);
-            }
-            if (ok) {
                 e.shapes.push_back(std::move(s));
             }
         }
@@ -585,6 +632,9 @@ namespace
             return nullptr;
         }
         g_failed.erase(id);
+        MeasureAll(e);
+        logger::info("hair: [{:08X}] {} mesh(es) of {}: height {:.1f} to {:.1f} in the NPC's space, head centre {:.1f} front, {:.1f} side", id,
+            e.shapes.size(), geos.size(), e.hMin, e.hMax, e.fCenter, e.sCenter);
         return &(g_edited[id] = std::move(e));
     }
 
@@ -594,8 +644,15 @@ namespace
         if (!e) {
             return false;
         }
+        bool moved = false;
         for (auto& s : e->shapes) {
-            Write(s, a_b, a_actor);
+            moved = UpdateTransform(s, a_actor) || moved;
+        }
+        if (moved) {
+            MeasureAll(*e);   // the first look may have been before the NPC's 3D had its place in the world
+        }
+        for (auto& s : e->shapes) {
+            Write(s, *e, a_b);
         }
         return true;
     }
@@ -689,6 +746,7 @@ namespace
                     // Its 3D is going away. The original partition goes back first: should the game keep this 3D and
                     // attach it again, it must not come back with our copy, which would then be taken for the original.
                     RestoreActor(id);
+                    HairView::OnUnloaded(id);
                     g_failed.erase(id);
                     return;
                 }
@@ -750,9 +808,37 @@ namespace
         if (a_actor) {
             g_target.handle = a_actor->GetHandle();
             g_target.current = SavedFor(a_actor).value_or(Hair::Bend{});
-            logger::info("hair: target [{:08X}] {}", a_actor->GetFormID(), KeyOf(a_actor));
         }
     }
+
+    // The last NPC the crosshair rested on becomes the Hair tab's NPC (also when the page is opened later, from the
+    // hotkey or SkyrimNet's dashboard, with nothing under the crosshair any more). Never while the page is editing hair.
+    class CrosshairSink final : public RE::BSTEventSink<SKSE::CrosshairRefEvent>
+    {
+    public:
+        static CrosshairSink* Get()
+        {
+            static CrosshairSink sink;
+            return &sink;
+        }
+
+        RE::BSEventNotifyControl ProcessEvent(const SKSE::CrosshairRefEvent* a_event, RE::BSTEventSource<SKSE::CrosshairRefEvent>*) override
+        {
+            auto* ref = a_event ? a_event->crosshairRef.get() : nullptr;
+            auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
+            if (!actor || actor->IsPlayerRef()) {
+                return RE::BSEventNotifyControl::kContinue;
+            }
+            const auto handle = actor->GetHandle();
+            RunOnGameThread([handle]() {
+                auto ptr = handle.get();
+                if (ptr && !g_target.previewing && g_worldReady.load()) {
+                    SetTarget(ptr.get());
+                }
+            });
+            return RE::BSEventNotifyControl::kContinue;
+        }
+    };
 }
 
 namespace Hair
@@ -775,6 +861,9 @@ namespace Hair
         if (auto* holder = RE::ScriptEventSourceHolder::GetSingleton()) {
             holder->AddEventSink<RE::TESObjectLoadedEvent>(LoadedSink::Get());
         }
+        if (auto* crosshair = SKSE::GetCrosshairRefEventSource()) {
+            crosshair->AddEventSink(CrosshairSink::Get());
+        }
         std::thread([]() {
             while (true) {
                 std::this_thread::sleep_for(4s);
@@ -793,6 +882,7 @@ namespace Hair
     void OnPreLoadGame()
     {
         g_worldReady = false;
+        HairView::End();
         std::vector<RE::FormID> ids;
         for (const auto& [id, e] : g_edited) {
             ids.push_back(id);
@@ -818,6 +908,9 @@ namespace Hair
                 }
             }
         }
+        if (auto* actor = TargetActor()) {
+            logger::info("hair: page opened with [{:08X}] {} as the Hair tab's NPC", actor->GetFormID(), KeyOf(actor));
+        }
     }
 
     void UseConsoleSelection()
@@ -825,6 +918,7 @@ namespace Hair
         if (auto ref = RE::Console::GetSelectedRef(); ref) {
             if (auto* actor = ref->As<RE::Actor>(); actor && !actor->IsPlayerRef()) {
                 SetTarget(actor);
+                logger::info("hair: console selection [{:08X}] {} is the Hair tab's NPC", actor->GetFormID(), KeyOf(actor));
             }
         }
     }
@@ -935,6 +1029,8 @@ namespace Hair
             RestoreActor(actor->GetFormID());
         }
     }
+
+    RE::Actor* Target() { return TargetActor(); }
 
     json State()
     {

@@ -167,7 +167,7 @@
       "label": "SN-PLUGIN-SETTINGS",
       "upstream": "skyrimnet",
       "kind": "api",
-      "summary": "plugin settings schema under settings/ and its field types",
+      "summary": "plugin settings schema under settings/ and its field types. The dashboard's plugin page draws only bool, int/float, select, hotkey and text fields (no button, hence the page.open switch), saves through its Save bar, and stores a hotkey as a Windows virtual-key code (F7 = 118), which Page.cpp matches against the game's DirectInput codes",
       "checks": [
         {
           "type": "binary-symbols",
@@ -175,6 +175,15 @@
           "symbols": [
             "is not under settings/",
             "PluginConfig"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet/assets/web-new/main.*.js",
+          "symbols": [
+            "F7:118",
+            "case\"hotkey\":",
+            "case\"bool\":"
           ]
         }
       ]
@@ -742,6 +751,47 @@
           "glob": "**/src/RE/A/Actor.cpp",
           "symbols": [
             "GetObjectByName(facePart->formEditorID)"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "GAME-HAIR-VIEW",
+      "upstream": "commonlibsse-ng",
+      "kind": "calls",
+      "summary": "Hair mode's camera turns on the game's free camera (PlayerCamera::ToggleFreeCameraMode), sets FreeCameraState's translation and rotation (x pitch, y yaw) and calls PlayerCamera::Update; its light is a NiPointLight attached to the NPC and registered with ShadowSceneNode::AddLight / RemoveLight",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/P/PlayerCamera.h",
+          "symbols": [
+            "void                          ToggleFreeCameraMode(bool a_freezeTime);",
+            "bool                          IsInFreeCameraMode() const;",
+            "void                          Update();"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/F/FreeCameraState.h",
+          "symbols": [
+            "NiPoint3         translation;        // 30",
+            "BSTPoint2<float> rotation;           // 3C"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/S/ShadowSceneNode.h",
+          "symbols": [
+            "BSLight* AddLight(NiLight* a_light, const LIGHT_CREATE_PARAMS& a_params);",
+            "void               RemoveLight(NiLight* a_light);"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/N/NiPointLight.h",
+          "symbols": [
+            "static NiPointLight* Create()",
+            "void SetLightAttenuation(float a_radius)"
           ]
         }
       ]

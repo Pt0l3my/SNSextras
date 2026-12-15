@@ -23,6 +23,7 @@ namespace Hair
         float lift = 0.0f;     // + up
         float spread = 0.0f;   // + away from the NPC's centre line on both sides, - toward it
         float start = 40.0f;   // where the bend starts: % of the hair's length from the top (5-95)
+        float blend = 8.0f;    // how far below that the full offset is reached (game units, 1-40)
         std::string strands = "front";   // front | back | all
     };
 
@@ -40,4 +41,5 @@ namespace Hair
     void Forget(const std::string& a_key);    // remove a saved bend from the list (restoring that NPC if it is around)
     void EndSession();                        // leaving hair mode / closing the page: drop an unsaved preview
     json State();                             // what the Hair tab shows
+    RE::Actor* Target();                      // the Hair tab's NPC, if it still exists
 }

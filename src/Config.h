@@ -18,6 +18,6 @@ namespace Config
     // SNX:SN-PLUGIN-SETTINGS: settings/SNSextras.yaml in the plugin folder, read with PublicGetPluginConfigValue.
     inline constexpr auto kSnConfig = "SNSextras";
     bool SnConfigReady();           // SkyrimNet has loaded this plugin's settings (it does so after start-up)
-    int SnHotkey();                 // DirectInput scancode of the page hotkey, 0 = none
+    int SnHotkey();                 // Windows virtual-key code of the page hotkey (as SkyrimNet stores it), 0 = none
     std::string SnOpenSwitch();     // the "Open the SNSextras page" switch's raw value; any change opens the page
 }

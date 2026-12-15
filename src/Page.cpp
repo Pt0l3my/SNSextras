@@ -3,9 +3,12 @@
 #include "Config.h"
 #include "ConsoleScripts.h"
 #include "Hair.h"
+#include "HairView.h"
 #include "Integration.h"
 
 #include <thread>
+
+#include <windows.h>   // MapVirtualKeyW, GetKeyState (after CommonLib, as the SkyrimNet API header does)
 
 namespace
 {
@@ -39,6 +42,54 @@ namespace
         return ui && ui->IsMenuOpen(RE::Console::MENU_NAME);
     }
 
+    // SNX:SN-PLUGIN-SETTINGS: SkyrimNet's hotkey fields hold Windows virtual-key codes (its dashboard records them, and
+    // its own hotkeys test them with GetAsyncKeyState). The game's input events carry DirectInput scan codes for keys
+    // and button numbers for the mouse, so the key is matched through the keyboard layout, as Windows would.
+    bool HotkeyMatches(int a_vk, RE::INPUT_DEVICE a_device, std::uint32_t a_id)
+    {
+        if (a_device == RE::INPUT_DEVICE::kMouse) {
+            switch (a_vk) {
+            case 0x01: return a_id == 0;   // left
+            case 0x02: return a_id == 1;   // right
+            case 0x04: return a_id == 2;   // middle
+            case 0x05: return a_id == 3;   // X1
+            case 0x06: return a_id == 4;   // X2
+            default: return false;
+            }
+        }
+        if (a_device != RE::INPUT_DEVICE::kKeyboard) {
+            return false;
+        }
+        switch (a_vk) {
+        case 0x10: return a_id == 0x2A || a_id == 0x36;   // Shift, either
+        case 0x11: return a_id == 0x1D || a_id == 0x9D;   // Ctrl, either
+        case 0x12: return a_id == 0x38 || a_id == 0xB8;   // Alt, either
+        case 0x13: return a_id == 0xC5;                   // Pause
+        case 0x90: return a_id == 0x45;                   // Num Lock
+        default: break;
+        }
+        // 4 = MAPVK_VK_TO_VSC_EX: extended keys come back with an E0 prefix, which DirectInput writes as 0x80 + code.
+        const auto sc = ::MapVirtualKeyW(static_cast<UINT>(a_vk), 4);
+        if (sc) {
+            const std::uint32_t dik = (sc & 0xFF00u) == 0xE000u ? (0x80u | (sc & 0x7Fu)) : (sc & 0xFFu);
+            if (dik == a_id) {
+                return true;
+            }
+        }
+        // With Num Lock off, Windows reports the number pad's keys as the navigation keys (Num 0 is Insert), and
+        // SkyrimNet's dashboard records them so; DirectInput still reports the number pad's own codes.
+        if ((::GetKeyState(0x90) & 1) == 0) {
+            static constexpr std::pair<int, std::uint32_t> kPad[]{ { 0x2D, 0x52 }, { 0x2E, 0x53 }, { 0x23, 0x4F }, { 0x28, 0x50 },
+                { 0x22, 0x51 }, { 0x25, 0x4B }, { 0x0C, 0x4C }, { 0x27, 0x4D }, { 0x24, 0x47 }, { 0x26, 0x48 }, { 0x21, 0x49 } };
+            for (const auto& [vk, dik] : kPad) {
+                if (vk == a_vk && dik == a_id) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     // A key-down edge of the page hotkey (set on SkyrimNet's Settings > Plugins > SNSextras page) opens the page.
     class KeySink final : public RE::BSTEventSink<RE::InputEvent*>
     {
@@ -60,7 +111,7 @@ namespace
                     continue;
                 }
                 const auto* b = e->AsButtonEvent();
-                if (b && b->GetDevice() == RE::INPUT_DEVICE::kKeyboard && b->IsDown() && static_cast<int>(b->GetIDCode()) == key) {
+                if (b && b->IsDown() && HotkeyMatches(key, b->GetDevice(), b->GetIDCode())) {
                     // Only opens: while the page is open, the key may be typed into one of its text fields
                     // (Escape or the close button close it). Never while another page (SkyrimNet's chat) is typing.
                     RunOnGameThread([]() {
@@ -73,6 +124,13 @@ namespace
             return RE::BSEventNotifyControl::kContinue;
         }
     };
+
+    void SetHotkey(int a_vk)
+    {
+        if (g_hotkey.exchange(a_vk) != a_vk) {
+            logger::info("page: hotkey {}", a_vk > 0 ? std::format("is Windows key code {}", a_vk) : std::string("not set"));
+        }
+    }
 
     // SkyrimNet's Settings page cannot hold a button, so a switch stands in for one: any change of its value opens
     // the page, as soon as SkyrimNet's dashboard (or anything else holding input) lets go. The hotkey is re-read here
@@ -88,11 +146,11 @@ namespace
                 if (!last) {
                     if (Config::SnConfigReady()) {
                         last = Config::SnOpenSwitch();
-                        g_hotkey = Config::SnHotkey();
+                        SetHotkey(Config::SnHotkey());
                     }
                     continue;
                 }
-                g_hotkey = Config::SnHotkey();
+                SetHotkey(Config::SnHotkey());
                 const auto now = Config::SnOpenSwitch();
                 if (now != *last) {
                     last = now;
@@ -188,6 +246,7 @@ namespace Page
         g_opening = false;
         g_open = false;
         Hair::EndSession();   // an unsaved hair preview goes back to what is saved
+        HairView::End();      // the game's camera back, the hair light gone
         if (g_host) {
             g_host->Call("snsxClosed", "");
         }
@@ -232,6 +291,10 @@ namespace Page
                 Hair::Preview(json::parse(payload, nullptr, false));
                 return;
             }
+            if (command == "hairView") {
+                HairView::Apply(Hair::Target(), json::parse(payload, nullptr, false));
+                return;
+            }
             if (command == "hairBegin") {
                 Hair::Preview(json::parse(payload, nullptr, false));   // prepares the NPC's own copy of its hair
             } else if (command == "hairConsole") {
@@ -244,6 +307,7 @@ namespace Page
                 Hair::Reset();
             } else if (command == "hairEnd") {
                 Hair::EndSession();
+                HairView::End();
             } else if (command == "hairForget") {
                 const auto j = json::parse(payload, nullptr, false);
                 if (j.is_object()) {
