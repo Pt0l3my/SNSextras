@@ -704,7 +704,7 @@
       "label": "GAME-HAIR-MESH",
       "upstream": "commonlibsse-ng",
       "kind": "writes",
-      "summary": "The hair module deep-copies an NPC's hair NiSkinPartition, gives the copy a dynamic vertex buffer and swaps it onto that NPC's NiSkinInstance under the skin lock (SE/AE offset 0x60); dynamic hair is edited in BSDynamicTriShape's vertex array; hair is found by head part editor ID in the face node; worn head gear (a hood or wig in the hair, head, long hair, circlet, ears or mod slots) is found with Actor::GetWornArmor and Actor::VisitArmorAddon, and a mesh hidden by it is told by NiAVObject::GetAppCulled up its parents",
+      "summary": "The hair module deep-copies an NPC's hair NiSkinPartition, gives the copy a dynamic vertex buffer and swaps it onto that NPC's NiSkinInstance under the skin lock (SE/AE offset 0x60); dynamic hair is edited in BSDynamicTriShape's vertex array; hair is found by head part editor ID in the face node; worn head gear (a hood or wig in the hair, head, long hair, circlet, ears or mod slots) is found with Actor::GetWornArmor and Actor::VisitArmorAddon, and a mesh hidden by it is told by NiAVObject::GetAppCulled up its parents; the drawn pose is worked out on the CPU from the partition's per-vertex bone weights and indices (VA_SKINNING, through each partition's bone list), NiSkinInstance::bones and NiSkinData's skin-to-bone transforms",
       "checks": [
         {
           "type": "text-symbols",
@@ -714,7 +714,20 @@
             "BSGraphics::VertexDesc vertexDesc;     // 10",
             "std::uint8_t*          rawVertexData;  // 20",
             "BSGraphics::TriShape*  buffData;        // 48",
+            "std::uint16_t*         bones;           // 08",
+            "std::uint16_t*         vertexMap;       // 18",
+            "std::uint16_t*         triList;         // 28",
+            "std::uint16_t          numBones;        // 3C",
             "static_assert(sizeof(TriShape) == 0x30);"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/N/NiSkinData.h",
+          "symbols": [
+            "GetBoneDataSkinToBone(std::uint32_t a_idx)",
+            "GetBoneCount()",
+            "return REL::RelocateMember<std::uint32_t>(this, 0x58, 0x58);"
           ]
         },
         {
@@ -723,6 +736,7 @@
           "symbols": [
             "NiPointer<NiSkinPartition> skinPartition;                 // 18",
             "NiAVObject*                rootParent;                    // 20",
+            "NiAVObject**               bones;                         // 28",
             "REX::W32::CRITICAL_SECTION lock;  // 60",
             "static_assert(sizeof(NiSkinInstance) == 0x88);"
           ]

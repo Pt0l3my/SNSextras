@@ -10,6 +10,9 @@
 // SNX:GAME-HAIR-MESH: relies on the game's NiObject deep copy for NiSkinPartition, the SE/AE layout of
 // NiSkinPartition / BSGraphics::TriShape / NiSkinInstance (lock at 0x60), BSDynamicTriShape's dynamic data, and head
 // parts being named after their editor IDs inside the face node (CommonLib's Actor::GetHeadPartObject does the same).
+// The drawn pose is skinned on the CPU as the game does it: per-vertex bone weights (four halves) and indices (four
+// bytes) at the descriptor's VA_SKINNING offset, indices through the partition's bone list, each bone's world transform
+// times NiSkinData's skin-to-bone transform.
 
 namespace
 {
@@ -213,6 +216,11 @@ namespace
         std::vector<std::uint8_t> lastWritten;         // what the last logged write put there, for the check after it
         RE::NiPointer<RE::NiExtraData> fod;            // dynamic: its morph base, when it has one of the same size
         std::vector<RE::NiPoint3> fodOrig;             // the morph base as it was
+        // Where the game draws each vertex now, in the NPC's own space (not turned round), and the matrix that turns an
+        // offset there into the mesh's own space through the bones that carry the vertex (see CapturePose).
+        std::vector<RE::NiPoint3> posed;
+        std::vector<RE::NiMatrix3> posedBack;
+        bool posedOk = false;
     };
 
     struct WriteStats
@@ -232,6 +240,7 @@ namespace
         float fCenter = 0.0f, sCenter = 0.0f;   // the head's centre (front/back, sideways), from the scalp
         float fBand = 1.0f;                 // width of the soft edge between front and back strands
         bool flip = false;                  // the NPC's 3D turned out to face -Y: its space is turned round
+        bool poseStale = false;             // read the drawn pose again before the next write (a new editing session)
     };
 
     std::unordered_map<RE::FormID, Edited> g_edited;   // game thread
@@ -433,7 +442,7 @@ namespace
     // Skin space -> the NPC's own space: skin -> the skin's root parent (inverse bind) -> world -> the NPC's root.
     // Both world transforms come from the same update, so this holds even when the NPC was moved or turned since.
     // Every actor faces +Y in its own space (heading 0 is north), +X is its right, +Z up.
-    bool UpdateTransform(Shape& a_s, RE::Actor* a_actor, bool a_flip)
+    RE::NiTransform BindToActor(const Shape& a_s, RE::Actor* a_actor)
     {
         RE::NiTransform m;   // identity
         auto* skin = a_s.skin.get();
@@ -445,6 +454,12 @@ namespace
         if (root && parent) {
             m = root->world.Invert() * (parent->world * m);
         }
+        return m;
+    }
+
+    bool UpdateTransform(Shape& a_s, RE::Actor* a_actor, bool a_flip)
+    {
+        RE::NiTransform m = BindToActor(a_s, a_actor);
         if (a_flip) {
             RE::NiTransform half;   // half a turn about the vertical: front <-> back, left <-> right
             half.rotate.entry[0][0] = -1.0f;
@@ -490,7 +505,263 @@ namespace
 
     RE::NiPoint3 ReadActor(const Shape& a_s, const std::uint8_t* a_vertex) { return a_s.toActor * ReadPos(a_s, a_vertex); }
 
-    RE::NiPoint3 ReadActor(const Shape& a_s, const std::uint8_t* a_vertex);
+    // Where vertex i is drawn, in the NPC's space (turned round when a_flip): from the drawn pose when it could be read,
+    // else from the mesh's bind pose.
+    RE::NiPoint3 SeenAt(const Shape& a_s, std::uint32_t a_i, bool a_flip)
+    {
+        if (a_s.posedOk) {
+            auto p = a_s.posed[a_i];
+            if (a_flip) {
+                p.x = -p.x;
+                p.y = -p.y;
+            }
+            return p;
+        }
+        return ReadActor(a_s, a_s.origBytes.data() + static_cast<std::size_t>(a_i) * a_s.stride);   // toActor holds the flip
+    }
+
+    // An offset in the NPC's space (turned round when a_flip) as the offset in the mesh's own space that moves vertex i
+    // by it where it is drawn.
+    RE::NiPoint3 ToSkin(const Shape& a_s, std::uint32_t a_i, RE::NiPoint3 a_d, bool a_flip)
+    {
+        if (a_s.posedOk) {
+            if (a_flip) {
+                a_d.x = -a_d.x;
+                a_d.y = -a_d.y;
+            }
+            return a_s.posedBack[a_i] * a_d;
+        }
+        return (a_s.fromActor.rotate * a_d) * a_s.fromActor.scale;
+    }
+
+    bool Inverse3(const RE::NiMatrix3& a_m, RE::NiMatrix3& a_out)
+    {
+        const auto& m = a_m.entry;
+        const float c00 = m[1][1] * m[2][2] - m[1][2] * m[2][1];
+        const float c01 = m[1][2] * m[2][0] - m[1][0] * m[2][2];
+        const float c02 = m[1][0] * m[2][1] - m[1][1] * m[2][0];
+        const float det = m[0][0] * c00 + m[0][1] * c01 + m[0][2] * c02;
+        if (!std::isfinite(det) || std::abs(det) < 1e-6f) {
+            return false;
+        }
+        const float inv = 1.0f / det;
+        auto& o = a_out.entry;
+        o[0][0] = c00 * inv;
+        o[0][1] = (m[0][2] * m[2][1] - m[0][1] * m[2][2]) * inv;
+        o[0][2] = (m[0][1] * m[1][2] - m[0][2] * m[1][1]) * inv;
+        o[1][0] = c01 * inv;
+        o[1][1] = (m[0][0] * m[2][2] - m[0][2] * m[2][0]) * inv;
+        o[1][2] = (m[0][2] * m[1][0] - m[0][0] * m[1][2]) * inv;
+        o[2][0] = c02 * inv;
+        o[2][1] = (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * inv;
+        o[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * inv;
+        return true;
+    }
+
+    // The pose the hair is drawn in. A skinned mesh holds its vertices in its bind pose; the game draws each one carried
+    // by up to four bones (bone's world transform times the skin's skin-to-bone transform, blended by the vertex's
+    // weights), so with the skeleton's pose, bones that hair meshes add, and physics, a strand can be drawn far from
+    // where the mesh has it: draped over the chest, swung back. The bend is measured and aimed in the drawn pose: each
+    // vertex's drawn position in the NPC's space, and the inverse of its blended bone matrix, which turns an offset seen
+    // on screen into the offset in the mesh. Read once per editing session (and when a mesh is prepared), so the
+    // weights do not shift while dragging. A vertex without usable bone data keeps the bind pose; a pose that looks
+    // wrong as a whole (bones not placed yet) is not used.
+    bool CapturePose(Shape& a_s, RE::Actor* a_actor, bool a_log)
+    {
+        a_s.posed.clear();
+        a_s.posedBack.clear();
+        a_s.posedOk = false;
+        const auto id = a_actor ? a_actor->GetFormID() : 0;
+        auto fail = [&](std::string_view a_why) {
+            if (a_log) {
+                logger::info("hair: [{:08X}] '{}': its drawn pose could not be read ({}); its bind pose is used", id, a_s.name, a_why);
+            }
+            return false;
+        };
+        auto* skin = a_s.skin.get();
+        auto* data = skin ? skin->skinData.get() : nullptr;
+        auto* root = a_actor ? a_actor->Get3D() : nullptr;
+        auto* part = a_s.copy ? a_s.copy.get() : (skin ? skin->skinPartition.get() : nullptr);
+        if (!skin || !data || !skin->bones || !root) {
+            return fail("no skin");
+        }
+        if (!part || part->numPartitions == 0 || !part->partitions[0].buffData) {
+            return fail("no partition");
+        }
+        auto desc = part->partitions[0].buffData->vertexDesc;
+        if (!desc.HasFlag(RE::BSGraphics::Vertex::Flags::VF_SKINNED)) {
+            return fail("no bone weights");
+        }
+        const std::uint8_t* raw = nullptr;
+        std::uint32_t stride = 0;
+        if (a_s.dynamic) {   // positions in the dynamic array, the rest (bone weights among it) in the partition
+            raw = part->partitions[0].buffData->rawVertexData;
+            std::uint64_t bits = 0;
+            std::memcpy(&bits, &desc, sizeof(bits));
+            stride = static_cast<std::uint32_t>(bits & 0xF) * 4;
+            if (stride == 0) {
+                stride = desc.GetSize();
+            }
+        } else {
+            raw = a_s.origBytes.data();
+            stride = a_s.stride;
+        }
+        const std::uint32_t skinAt = desc.GetAttributeOffset(RE::BSGraphics::Vertex::Attribute::VA_SKINNING);
+        if (!raw || stride == 0 || skinAt + 12 > stride) {
+            return fail("unknown vertex layout");
+        }
+        const std::uint32_t count = a_s.count;
+        if (part->vertexCount != count) {
+            return fail(std::format("{} vertices in its partition, {} positions", part->vertexCount, count));
+        }
+
+        // Each vertex's partition: its bone indices point into that partition's bone list.
+        std::vector<std::int32_t> partOf(count, part->numPartitions == 1 ? 0 : -1);
+        if (part->numPartitions > 1) {
+            for (std::uint32_t p = 0; p < part->numPartitions; ++p) {
+                const auto& pp = part->partitions[p];
+                if (pp.vertexMap) {
+                    for (std::uint32_t k = 0; k < pp.vertices; ++k) {
+                        if (pp.vertexMap[k] < count) {
+                            partOf[pp.vertexMap[k]] = static_cast<std::int32_t>(p);
+                        }
+                    }
+                } else if (pp.triList) {
+                    for (std::uint32_t t = 0; t < static_cast<std::uint32_t>(pp.triangles) * 3; ++t) {
+                        if (pp.triList[t] < count) {
+                            partOf[pp.triList[t]] = static_cast<std::int32_t>(p);
+                        }
+                    }
+                }
+            }
+        }
+
+        const std::uint32_t nb = data->GetBoneCount();
+        std::vector<RE::NiTransform> bone(nb);
+        std::vector<char> have(nb, 0);
+        for (std::uint32_t b = 0; b < nb; ++b) {
+            if (auto* obj = skin->bones[b]) {
+                bone[b] = obj->world * data->GetBoneDataSkinToBone(b);
+                have[b] = 1;
+            }
+        }
+        // Bone index -> the skin's bone: through the partition's bone list (as the game draws a partition), or, should
+        // that list be missing, directly. Whichever fits every weighted vertex; the partition's list first.
+        auto boneOf = [&](std::uint32_t a_i, std::uint8_t a_idx, bool a_local) -> std::int64_t {
+            std::uint32_t gb = a_idx;
+            if (a_local) {
+                const auto p = partOf[a_i];
+                if (p < 0) {
+                    return -1;
+                }
+                const auto& pp = part->partitions[p];
+                if (!pp.bones || a_idx >= pp.numBones) {
+                    return -1;
+                }
+                gb = pp.bones[a_idx];
+            }
+            return gb < nb && have[gb] ? static_cast<std::int64_t>(gb) : -1;
+        };
+        auto misses = [&](bool a_local) {
+            std::uint32_t n = 0;
+            for (std::uint32_t i = 0; i < count; ++i) {
+                const auto* sk = raw + static_cast<std::size_t>(i) * stride + skinAt;
+                std::uint16_t hw[4];
+                std::memcpy(hw, sk, sizeof(hw));
+                for (int j = 0; j < 4; ++j) {
+                    if (HalfToFloat(hw[j]) > 0.0001f && boneOf(i, sk[8 + j], a_local) < 0) {
+                        ++n;
+                        break;
+                    }
+                }
+            }
+            return n;
+        };
+        const auto localMisses = misses(true);
+        const bool local = localMisses == 0 || misses(false) >= localMisses;
+
+        const auto bind = BindToActor(a_s, a_actor);
+        const auto bindInv = bind.Invert();
+        const RE::NiMatrix3 bindBack = bindInv.rotate * bindInv.scale;
+        const auto rootInv = root->world.Invert();
+        const RE::NiMatrix3 rootRS = root->world.rotate * root->world.scale;
+        a_s.posed.resize(count);
+        a_s.posedBack.resize(count);
+        std::uint32_t carried = 0;
+        std::vector<float> drift(count, 0.0f);
+        float pMin = std::numeric_limits<float>::max(), pMax = std::numeric_limits<float>::lowest();
+        float bMin = pMin, bMax = pMax;
+        for (std::uint32_t i = 0; i < count; ++i) {
+            const auto v = ReadPos(a_s, a_s.origBytes.data() + static_cast<std::size_t>(i) * a_s.stride);
+            const auto vb = bind * v;
+            const auto* sk = raw + static_cast<std::size_t>(i) * stride + skinAt;
+            std::uint16_t hw[4];
+            std::memcpy(hw, sk, sizeof(hw));
+            RE::NiPoint3 pw{};
+            RE::NiMatrix3 a;
+            for (auto& row : a.entry) {
+                row[0] = row[1] = row[2] = 0.0f;
+            }
+            float wsum = 0.0f;
+            bool ok = true;
+            for (int j = 0; j < 4 && ok; ++j) {
+                const float w = HalfToFloat(hw[j]);
+                if (!(w > 0.0001f)) {
+                    continue;
+                }
+                const auto gb = boneOf(i, sk[8 + j], local);
+                if (gb < 0) {
+                    ok = false;
+                    break;
+                }
+                const auto& m = bone[static_cast<std::size_t>(gb)];
+                pw += (m * v) * w;
+                a = a + m.rotate * (m.scale * w);
+                wsum += w;
+            }
+            RE::NiMatrix3 inv;
+            if (ok && wsum > 0.01f && Inverse3(a * (1.0f / wsum), inv)) {
+                a_s.posed[i] = rootInv * (pw / wsum);
+                a_s.posedBack[i] = inv * rootRS;
+                ++carried;
+            } else {
+                a_s.posed[i] = vb;
+                a_s.posedBack[i] = bindBack;
+            }
+            const auto& pz = a_s.posed[i];
+            if (!std::isfinite(pz.x) || !std::isfinite(pz.y) || !std::isfinite(pz.z)) {
+                a_s.posed.clear();
+                a_s.posedBack.clear();
+                return fail("its bones give no position");
+            }
+            drift[i] = (pz - vb).Length();
+            pMin = std::min(pMin, pz.z);
+            pMax = std::max(pMax, pz.z);
+            bMin = std::min(bMin, vb.z);
+            bMax = std::max(bMax, vb.z);
+        }
+        if (carried == 0) {
+            a_s.posed.clear();
+            a_s.posedBack.clear();
+            return fail("no vertex has usable bone weights");
+        }
+        auto sorted = drift;
+        std::nth_element(sorted.begin(), sorted.begin() + sorted.size() / 2, sorted.end());
+        const float median = sorted[sorted.size() / 2];
+        const float maxDrift = *std::max_element(drift.begin(), drift.end());
+        if (median > 25.0f) {
+            a_s.posed.clear();
+            a_s.posedBack.clear();
+            return fail(std::format("half its vertices would be drawn over {:.0f} units from the mesh's own pose; bones not placed yet?", median));
+        }
+        a_s.posedOk = true;
+        if (a_log) {
+            logger::info("hair: [{:08X}] '{}': drawn pose: {} of {} vertices carried by its bones ({} bones, indices {}); drawn up to {:.1f} units "
+                         "from where the mesh has them (half within {:.1f}); height drawn {:.1f} to {:.1f}, in the mesh {:.1f} to {:.1f}",
+                id, a_s.name, carried, count, nb, local ? "by partition" : "direct", maxDrift, median, pMin, pMax, bMin, bMax);
+        }
+        return true;
+    }
 
     // Height range of all the hair, and the head's centre from the scalp (the top 15% of the hair), in the NPC's space.
     void MeasureAll(Edited& a_e)
@@ -500,7 +771,7 @@ namespace
         float fMin = std::numeric_limits<float>::max(), fMax = std::numeric_limits<float>::lowest();
         for (const auto& s : a_e.shapes) {
             for (std::uint32_t i = 0; i < s.count; ++i) {
-                const auto v = ReadActor(s, s.origBytes.data() + static_cast<std::size_t>(i) * s.stride);
+                const auto v = SeenAt(s, i, a_e.flip);
                 a_e.hMin = std::min(a_e.hMin, v.z);
                 a_e.hMax = std::max(a_e.hMax, v.z);
                 fMin = std::min(fMin, v.y);
@@ -512,7 +783,7 @@ namespace
         std::uint64_t n = 0;
         for (const auto& s : a_e.shapes) {
             for (std::uint32_t i = 0; i < s.count; ++i) {
-                const auto v = ReadActor(s, s.origBytes.data() + static_cast<std::size_t>(i) * s.stride);
+                const auto v = SeenAt(s, i, a_e.flip);
                 if (v.z >= top) {
                     fSum += v.y;
                     sSum += v.x;
@@ -670,13 +941,11 @@ namespace
         const float h0 = a_e.hMax - (a_e.hMax - a_e.hMin) * (a_b.start / 100.0f);
         const float blend = std::max(a_b.blend, 0.5f);
         const int part = a_b.strands == "back" ? -1 : (a_b.strands == "all" ? 0 : 1);
-        const RE::NiMatrix3 back = a_s.fromActor.rotate;
-        const float backScale = a_s.fromActor.scale;
         if (!IsZero(a_b)) {
             for (std::uint32_t i = 0; i < a_s.count; ++i) {
                 auto* vertex = bytes.data() + static_cast<std::size_t>(i) * a_s.stride;
                 const auto v = ReadPos(a_s, vertex);
-                const auto va = a_s.toActor * v;
+                const auto va = SeenAt(a_s, i, a_e.flip);
                 float w = Smooth((h0 - va.z) / blend);
                 if (w <= 0.0f) {
                     continue;
@@ -692,10 +961,11 @@ namespace
                 if (a_b.spread != 0.0f) {
                     sideways += a_b.spread * std::clamp((va.x - a_e.sCenter) / 1.5f, -1.0f, 1.0f);
                 }
-                const RE::NiPoint3 d = (back * RE::NiPoint3{ sideways, a_b.front, a_b.lift }) * (backScale * w);
+                const RE::NiPoint3 seen{ sideways, a_b.front, a_b.lift };
+                const RE::NiPoint3 d = ToSkin(a_s, i, seen, a_e.flip) * w;
                 WritePos(a_s, vertex, { v.x + d.x, v.y + d.y, v.z + d.z });
                 ++a_st.moved;
-                a_st.maxMove = std::max(a_st.maxMove, d.Length() / std::max(backScale, 0.0001f));
+                a_st.maxMove = std::max(a_st.maxMove, seen.Length() * w);
             }
         }
         if (a_keep) {
@@ -808,6 +1078,7 @@ namespace
             if (!d.dynamicData || d.dataSize < 16) {
                 return std::nullopt;
             }
+            s.dynamic = true;
             s.stride = 16;
             s.count = d.dataSize / 16;
             RE::BSSpinLockGuard guard(d.lock);
@@ -833,9 +1104,10 @@ namespace
             return std::nullopt;
         }
         UpdateTransform(s, a_actor, false);
+        CapturePose(s, a_actor, false);   // where the eyes are drawn, as the hair is measured
         RE::NiPoint3 sum{};
         for (std::uint32_t i = 0; i < s.count; ++i) {
-            sum += ReadActor(s, s.origBytes.data() + static_cast<std::size_t>(i) * s.stride);
+            sum += SeenAt(s, i, false);
         }
         return sum / static_cast<float>(s.count);
     }
@@ -950,6 +1222,7 @@ namespace
                 sh.count, sh.dynamic ? "dynamic" : "static", sh.stride,
                 sh.dynamic ? (sh.fod ? ", with a morph base" : ", no morph base") : "", ok ? "" : ": left as it is");
             if (ok) {
+                CapturePose(sh, a_actor, true);
                 e.shapes.push_back(std::move(sh));
                 changed = true;
             } else {
@@ -997,11 +1270,17 @@ namespace
         for (auto& s : e->shapes) {
             moved = UpdateTransform(s, a_actor, e->flip) || moved;
         }
-        if (moved) {
-            MeasureAll(*e);   // the first look may have been before the NPC's 3D had its place in the world
+        if (moved || e->poseStale) {
+            // The first look may have been before the NPC's 3D had its place in the world, and a new editing session
+            // reads the pose the NPC stands in now.
+            for (auto& s : e->shapes) {
+                CapturePose(s, a_actor, a_log);
+            }
+            e->poseStale = false;
+            MeasureAll(*e);
             if (a_log) {
-                logger::info("hair: [{:08X}] the NPC moved since the hair was measured; measured again: height {:.1f} to {:.1f}",
-                    a_actor->GetFormID(), e->hMin, e->hMax);
+                logger::info("hair: [{:08X}] {}; measured again: height {:.1f} to {:.1f}", a_actor->GetFormID(),
+                    moved ? "the NPC moved since the hair was measured" : "drawn pose read again for this session", e->hMin, e->hMax);
             }
         }
         const auto id = a_actor->GetFormID();
@@ -1383,6 +1662,9 @@ namespace Hair
         g_target.current = FromJson(a_bend);
         if (!g_target.previewing) {
             logger::info("hair: [{:08X}] previewing", actor->GetFormID());
+            if (auto it = g_edited.find(actor->GetFormID()); it != g_edited.end()) {
+                it->second.poseStale = true;   // read the pose the NPC stands in now
+            }
         }
         // Every change is applied; the log gets one of them at most every 0.3 s (and the first), so a drag does not
         // flood it. Save logs the final values.

@@ -214,7 +214,12 @@ measures them together in the NPC's own space, gives that NPC its own
 copy of the hair mesh's skin partition (the game's own deep copy, as RaceMenu does for body morphs) with a vertex
 buffer it can rewrite, and moves the vertices below the bend. Face-morphed hair meshes (the game's "dynamic" kind, common in
 NPCs' FaceGen) are rebuilt by the game from a base shape plus morphs, so the bend goes into that base shape too, as
-RaceMenu's sculpting does. Other NPCs with the same hairstyle, and the mesh on
+RaceMenu's sculpting does. Everything is measured and aimed in the pose the hair is drawn in, not the pose the mesh
+file holds: each vertex is carried by up to four bones (the skeleton's, and the hair's own physics or animation bones),
+so a strand the mesh has hanging down the back can be drawn over the chest. SNSextras works out where the game draws
+every vertex from those bones, picks the strands by that height and side, and turns "front", "up" and "right" back
+through the same bones into the mesh, so the strands you see move the way you drag. The pose is read when hair mode
+starts, so the bend does not shift while you drag. Other NPCs with the same hairstyle, and the mesh on
 disk, are not touched. Fixes are kept in `Data/SKSE/Plugins/SNSextras_Hair.json` by plugin and form ID, so they
 survive saves and load order changes; NPCs created while playing (form IDs starting with FF) keep theirs only as long
 as the game keeps that NPC. Each step is logged (`hair: ...` lines in `SNSextras.log`): which meshes were found, a check
@@ -222,7 +227,8 @@ that the NPC's front is where its eyes are, every page command, the bend as it a
 dragging), how many vertices of each mesh moved and whether the write took, and half a second later whether the
 game has rebuilt them.
 
-Limits: made for static hair. Hair moved by physics (SMP, CBPC) follows its physics and may not keep the bend. The
+Limits: made for static hair. Hair moved by physics (SMP, CBPC) follows its physics: the bend is aimed in the pose
+it had when hair mode started, and moves with the strands from there. The
 bend moves vertices, not the hair's shading, so very large offsets can look stretched; a few units is usually enough
 (one unit is about 1.4 cm). The player's own hair is not handled.
 
