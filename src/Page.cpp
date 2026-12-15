@@ -19,6 +19,7 @@ namespace
     bool g_pending = false;       // game thread: the SkyrimNet switch asked while another page held input
     std::atomic_bool g_ready{ false };   // the page has loaded and said so
     std::atomic_int g_hotkey{ 0 };
+    std::chrono::steady_clock::time_point g_closedAt{};   // game thread: the hotkey that closed the page must not reopen it
 
     void RunOnGameThread(std::function<void()> a_fn)
     {
@@ -112,10 +113,11 @@ namespace
                 }
                 const auto* b = e->AsButtonEvent();
                 if (b && b->IsDown() && HotkeyMatches(key, b->GetDevice(), b->GetIDCode())) {
-                    // Only opens: while the page is open, the key may be typed into one of its text fields
-                    // (Escape or the close button close it). Never while another page (SkyrimNet's chat) is typing.
+                    // Only opens; the page itself closes on the same key (unless it is typed into a text field).
+                    // Never while another page (SkyrimNet's chat) is typing.
                     RunOnGameThread([]() {
-                        if (!g_open && !g_opening && !ConsoleOpen() && g_host && !g_host->OtherUIActive()) {
+                        const bool justClosed = std::chrono::steady_clock::now() - g_closedAt < 600ms;
+                        if (!justClosed && !g_open && !g_opening && !ConsoleOpen() && g_host && !g_host->OtherUIActive()) {
                             Page::Open();
                         }
                     });
@@ -245,6 +247,7 @@ namespace Page
     {
         g_opening = false;
         g_open = false;
+        g_closedAt = std::chrono::steady_clock::now();
         Hair::EndSession();   // an unsaved hair preview goes back to what is saved
         HairView::End();      // the game's camera back, the hair light gone
         if (g_host) {

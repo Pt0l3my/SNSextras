@@ -38,7 +38,7 @@ namespace
         return p;
     }
 
-    void CameraOff()
+    void CameraOff(bool a_update = true)
     {
         if (!g_ownCamera) {
             return;
@@ -47,7 +47,9 @@ namespace
         auto* cam = RE::PlayerCamera::GetSingleton();
         if (cam && cam->IsInFreeCameraMode()) {
             cam->ToggleFreeCameraMode(false);
-            cam->Update();
+            if (a_update) {
+                cam->Update();
+            }
         }
         logger::info("hair: camera back to the game's");
     }
@@ -185,9 +187,9 @@ namespace HairView
         }
     }
 
-    void End()
+    void End(bool a_updateCamera)
     {
-        CameraOff();
+        CameraOff(a_updateCamera);
         LightOff();
     }
 
@@ -195,6 +197,18 @@ namespace HairView
     {
         if (g_light && g_lightActorId == a_id) {
             LightOff();
+        }
+    }
+
+    void OnGameLoaded()
+    {
+        // A save is never meant to load into the free camera. If it does (a save made while the hair camera was on,
+        // or one left over from an older version), the game's camera comes back.
+        g_ownCamera = false;
+        auto* cam = RE::PlayerCamera::GetSingleton();
+        if (cam && cam->IsInFreeCameraMode()) {
+            cam->ToggleFreeCameraMode(false);
+            logger::info("hair: the free camera was on after the save loaded; the game's camera is back");
         }
     }
 

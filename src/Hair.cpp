@@ -105,13 +105,22 @@ namespace
         b.blend = Num(a_j, "blend", 8.0f, 1.0f, 40.0f);
         const auto strands = a_j.value("strands", std::string("front"));
         b.strands = (strands == "back" || strands == "all") ? strands : "front";
+        if (const auto it = a_j.find("meshes"); it != a_j.end() && it->is_array()) {
+            for (const auto& m : *it) {
+                if (m.is_string() && b.meshes.size() < 64) {
+                    b.meshes.push_back(m.get<std::string>());
+                }
+            }
+            std::sort(b.meshes.begin(), b.meshes.end());
+            b.meshes.erase(std::unique(b.meshes.begin(), b.meshes.end()), b.meshes.end());
+        }
         return b;
     }
 
     json ToJson(const Hair::Bend& a_b)
     {
         return { { "front", a_b.front }, { "side", a_b.side }, { "lift", a_b.lift }, { "spread", a_b.spread }, { "start", a_b.start },
-            { "blend", a_b.blend }, { "strands", a_b.strands } };
+            { "blend", a_b.blend }, { "strands", a_b.strands }, { "meshes", a_b.meshes } };
     }
 
     bool IsZero(const Hair::Bend& a_b) { return a_b.front == 0.0f && a_b.side == 0.0f && a_b.lift == 0.0f && a_b.spread == 0.0f; }
@@ -225,7 +234,8 @@ namespace
     };
 
     std::unordered_map<RE::FormID, Edited> g_edited;   // game thread
-    std::unordered_map<RE::FormID, std::vector<const void*>> g_failed;   // game thread: hair that could not be prepared
+    std::unordered_map<RE::FormID, std::vector<const void*>> g_failed;   // game thread: meshes that could not be prepared
+    std::unordered_map<RE::FormID, std::string> g_listed;                // game thread: the mesh list last logged, per NPC
 
     struct Target
     {
@@ -299,6 +309,107 @@ namespace
             walk(child.get());
         }
         return out;
+    }
+
+    bool IsHidden(RE::NiAVObject* a_obj)
+    {
+        for (auto* o = a_obj; o; o = o->parent) {
+            if (o->GetAppCulled()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A mesh the bend can go on: the hair head part's meshes, and the meshes of what the NPC wears on the head (a hood
+    // or wig that takes the hair slot hides the hair head part, and the hair seen is then part of that item).
+    struct Candidate
+    {
+        std::string key;     // "hair:<mesh>" or "worn:<mesh>", as saved
+        std::string label;
+        RE::BSGeometry* geo = nullptr;
+        bool hairPart = false;
+        bool hidden = false;
+    };
+
+    std::vector<Candidate> Candidates(RE::Actor* a_actor)
+    {
+        std::vector<Candidate> out;
+        for (auto* geo : HairGeometries(a_actor)) {
+            out.push_back({ "hair:" + std::string(geo->name.c_str()), geo->name.c_str(), geo, true, IsHidden(geo) });
+        }
+        using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
+        static constexpr Slot kSlots[]{ Slot::kHead, Slot::kHair, Slot::kLongHair, Slot::kCirclet, Slot::kEars, Slot::kModMouth,
+            Slot::kModNeck, Slot::kModMisc1, Slot::kModFaceJewelry, Slot::kModMisc2 };
+        std::vector<RE::TESObjectARMO*> armors;
+        for (const auto slot : kSlots) {
+            if (auto* armor = a_actor->GetWornArmor(slot, true); armor && std::find(armors.begin(), armors.end(), armor) == armors.end()) {
+                armors.push_back(armor);
+            }
+        }
+        for (auto* armor : armors) {
+            const char* itemName = armor->GetName();
+            const std::string item = itemName && *itemName ? itemName : std::format("{:08X}", armor->GetFormID());
+            for (auto* addon : armor->armorAddons) {
+                if (!addon) {
+                    continue;
+                }
+                std::vector<RE::BSGeometry*> geos;
+                a_actor->VisitArmorAddon(armor, addon, [&](bool a_firstPerson, RE::NiAVObject& a_obj) {
+                    if (!a_firstPerson) {
+                        CollectGeometry(&a_obj, geos);
+                    }
+                });
+                for (auto* geo : geos) {
+                    const bool known = std::any_of(out.begin(), out.end(), [&](const Candidate& c) { return c.geo == geo; });
+                    if (!known) {
+                        out.push_back({ "worn:" + std::string(geo->name.c_str()), item + ": " + geo->name.c_str(), geo, false, IsHidden(geo) });
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    // The meshes a bend goes on: the ones it names, or, when it names none, the hair head part's meshes that show
+    // (all of them when none shows).
+    std::vector<RE::BSGeometry*> Selected(const std::vector<Candidate>& a_cands, const Hair::Bend& a_b)
+    {
+        std::vector<RE::BSGeometry*> out;
+        if (!a_b.meshes.empty()) {
+            for (const auto& c : a_cands) {
+                if (std::binary_search(a_b.meshes.begin(), a_b.meshes.end(), c.key)) {
+                    out.push_back(c.geo);
+                }
+            }
+            return out;
+        }
+        for (const auto& c : a_cands) {
+            if (c.hairPart && !c.hidden) {
+                out.push_back(c.geo);
+            }
+        }
+        if (out.empty()) {
+            for (const auto& c : a_cands) {
+                if (c.hairPart) {
+                    out.push_back(c.geo);
+                }
+            }
+        }
+        return out;
+    }
+
+    void LogCandidates(RE::Actor* a_actor, const std::vector<Candidate>& a_cands)
+    {
+        std::string line;
+        for (const auto& c : a_cands) {
+            line += std::format("{}'{}' ({}{})", line.empty() ? "" : ", ", c.label, c.hairPart ? "hair" : "worn", c.hidden ? ", hidden" : "");
+        }
+        auto& last = g_listed[a_actor->GetFormID()];
+        if (line != last) {
+            last = line;
+            logger::info("hair: [{:08X}] meshes: {}", a_actor->GetFormID(), line.empty() ? "none" : line);
+        }
     }
 
     // CommonLib only forward-declares the buffer type the partitions hold; it is the Direct3D 11 buffer.
@@ -755,58 +866,77 @@ namespace
         }
     }
 
-    // This NPC's edited hair meshes, prepared on first use (or again when its 3D was rebuilt).
-    Edited* EditedFor(RE::Actor* a_actor)
+    // This NPC's prepared meshes, matched to the meshes the bend goes on: meshes no longer chosen get their original
+    // back, newly chosen ones are prepared, and meshes that are gone (rebuilt 3D, an item taken off) are dropped.
+    Edited* EditedFor(RE::Actor* a_actor, const std::vector<RE::BSGeometry*>& a_geos)
     {
         const auto id = a_actor->GetFormID();
-        const auto geos = HairGeometries(a_actor);
-        if (geos.empty()) {
+        auto it = g_edited.find(id);
+        if (a_geos.empty()) {
+            if (it != g_edited.end()) {
+                for (auto& sh : it->second.shapes) {
+                    Restore(sh);
+                }
+                g_edited.erase(it);
+            }
             return nullptr;
         }
-        if (auto it = g_edited.find(id); it != g_edited.end()) {
-            bool same = it->second.shapes.size() == geos.size();
-            for (std::size_t i = 0; same && i < geos.size(); ++i) {
-                same = it->second.shapes[i].geometry.get() == geos[i];
-            }
-            if (same) {
-                return &it->second;
-            }
-            g_edited.erase(it);   // rebuilt 3D: the old meshes are gone
+        if (it == g_edited.end()) {
+            it = g_edited.emplace(id, Edited{}).first;
+            it->second.actor = a_actor->GetHandle();
         }
-        const std::vector<const void*> key(geos.begin(), geos.end());
-        if (const auto it = g_failed.find(id); it != g_failed.end() && it->second == key) {
-            return nullptr;   // tried these meshes already
+        auto& e = it->second;
+        bool changed = false;
+        for (auto sh = e.shapes.begin(); sh != e.shapes.end();) {
+            if (std::find(a_geos.begin(), a_geos.end(), sh->geometry.get()) == a_geos.end()) {
+                Restore(*sh);   // no longer chosen (or gone, where putting the original back is harmless)
+                sh = e.shapes.erase(sh);
+                changed = true;
+            } else {
+                ++sh;
+            }
         }
-        Edited e;
-        e.actor = a_actor->GetHandle();
-        for (auto* geo : geos) {
-            Shape s;
-            s.name = geo->name.c_str();
-            s.geometry.reset(geo);
-            const bool ok = geo->AsDynamicTriShape() ? PrepareDynamic(s, a_actor, geo->AsDynamicTriShape()) : PrepareStatic(s, a_actor, geo);
-            logger::info("hair: [{:08X}] '{}': {} {} vertices ({}, {} precision{}){}", id, s.name, ok ? "prepared" : "could not prepare",
-                s.count, s.dynamic ? "dynamic" : "static", s.full ? "full" : "half",
-                s.dynamic ? (s.fod ? ", with a morph base" : ", no morph base") : "", ok ? "" : ": left as it is");
+        auto& failed = g_failed[id];
+        for (auto* geo : a_geos) {
+            const bool have = std::any_of(e.shapes.begin(), e.shapes.end(), [&](const Shape& x) { return x.geometry.get() == geo; });
+            if (have || std::find(failed.begin(), failed.end(), geo) != failed.end()) {
+                continue;
+            }
+            Shape sh;
+            sh.name = geo->name.c_str();
+            sh.geometry.reset(geo);
+            const bool ok = geo->AsDynamicTriShape() ? PrepareDynamic(sh, a_actor, geo->AsDynamicTriShape()) : PrepareStatic(sh, a_actor, geo);
+            logger::info("hair: [{:08X}] '{}': {} {} vertices ({}, {} precision{}){}", id, sh.name, ok ? "prepared" : "could not prepare",
+                sh.count, sh.dynamic ? "dynamic" : "static", sh.full ? "full" : "half",
+                sh.dynamic ? (sh.fod ? ", with a morph base" : ", no morph base") : "", ok ? "" : ": left as it is");
             if (ok) {
-                e.shapes.push_back(std::move(s));
+                e.shapes.push_back(std::move(sh));
+                changed = true;
+            } else {
+                failed.push_back(geo);
             }
         }
         if (e.shapes.empty()) {
-            g_failed[id] = key;
+            g_edited.erase(it);
             return nullptr;
         }
-        g_failed.erase(id);
-        MeasureAll(e);
-        CheckFront(e, a_actor);
-        if (e.flip) {
+        if (changed) {
+            e.flip = false;
             for (auto& sh : e.shapes) {
-                UpdateTransform(sh, a_actor, true);
+                UpdateTransform(sh, a_actor, false);
             }
             MeasureAll(e);
+            CheckFront(e, a_actor);
+            if (e.flip) {
+                for (auto& sh : e.shapes) {
+                    UpdateTransform(sh, a_actor, true);
+                }
+                MeasureAll(e);
+            }
+            logger::info("hair: [{:08X}] bending {} mesh(es): height {:.1f} to {:.1f} in the NPC's space, head centre {:.1f} front, {:.1f} side", id,
+                e.shapes.size(), e.hMin, e.hMax, e.fCenter, e.sCenter);
         }
-        logger::info("hair: [{:08X}] {} mesh(es) of {}: height {:.1f} to {:.1f} in the NPC's space, head centre {:.1f} front, {:.1f} side", id,
-            e.shapes.size(), geos.size(), e.hMin, e.hMax, e.fCenter, e.sCenter);
-        return &(g_edited[id] = std::move(e));
+        return &e;
     }
 
     void ScheduleCheck(RE::FormID a_id);
@@ -814,10 +944,12 @@ namespace
     // a_log: write what came in and what each mesh got, then look again shortly after (see ScheduleCheck).
     bool ApplyTo(RE::Actor* a_actor, const Hair::Bend& a_b, bool a_log = false)
     {
-        auto* e = EditedFor(a_actor);
+        const auto cands = Candidates(a_actor);
+        LogCandidates(a_actor, cands);
+        auto* e = EditedFor(a_actor, Selected(cands, a_b));
         if (!e) {
             if (a_log) {
-                logger::info("hair: [{:08X}] nothing to bend: no hair mesh could be prepared (see the lines above)", a_actor->GetFormID());
+                logger::info("hair: [{:08X}] nothing to bend: no chosen mesh could be prepared", a_actor->GetFormID());
             }
             return false;
         }
@@ -841,7 +973,7 @@ namespace
         }
         for (auto& s : e->shapes) {
             WriteStats st;
-            Write(s, *e, a_b, st, a_log);
+            Write(s, *e, a_b, st, true);   // keeps what it wrote, so the check compares with the newest write
             if (a_log) {
                 logger::info("hair: [{:08X}] '{}': {} of {} vertices moved (up to {:.1f} units), {}", id, s.name, st.moved, s.count, st.maxMove,
                     st.result.empty() ? "nothing to write" : st.result);
@@ -978,10 +1110,10 @@ namespace
         if (a_onlyIfNew) {
             const auto it = g_edited.find(a_actor->GetFormID());
             if (it != g_edited.end()) {
-                const auto geos = HairGeometries(a_actor);
+                const auto geos = Selected(Candidates(a_actor), *bend);
                 bool same = it->second.shapes.size() == geos.size();
-                for (std::size_t i = 0; same && i < geos.size(); ++i) {
-                    same = it->second.shapes[i].geometry.get() == geos[i];
+                for (const auto& sh : it->second.shapes) {
+                    same = same && std::find(geos.begin(), geos.end(), sh.geometry.get()) != geos.end();
                 }
                 if (same) {
                     return;
@@ -1024,6 +1156,7 @@ namespace
                     RestoreActor(id);
                     HairView::OnUnloaded(id);
                     g_failed.erase(id);
+                    g_listed.erase(id);
                     return;
                 }
                 // One more hop, so the new 3D has had a frame to take its place in the world.
@@ -1158,7 +1291,7 @@ namespace Hair
     void OnPreLoadGame()
     {
         g_worldReady = false;
-        HairView::End();
+        HairView::End(false);
         std::vector<RE::FormID> ids;
         for (const auto& [id, e] : g_edited) {
             ids.push_back(id);
@@ -1167,12 +1300,14 @@ namespace Hair
             RestoreActor(id);   // the old world's 3D still exists here; leave it as the game made it
         }
         g_failed.clear();
+        g_listed.clear();
         g_target = {};
     }
 
     void OnGameLoaded()
     {
         g_worldReady = true;
+        HairView::OnGameLoaded();
     }
 
     void CaptureTarget()
@@ -1338,7 +1473,17 @@ namespace Hair
         const char* name = actor->GetDisplayFullName();
         const bool loaded = actor->Is3DLoaded();
         const auto saved = SavedFor(actor);
-        std::size_t shapes = loaded ? HairGeometries(actor).size() : 0;
+        json meshes = json::array();
+        std::size_t shapes = 0;
+        if (loaded) {
+            const auto cands = Candidates(actor);
+            const auto chosen = Selected(cands, g_target.current);
+            for (const auto& c : cands) {
+                shapes += c.hairPart ? 1 : 0;
+                meshes.push_back({ { "key", c.key }, { "label", c.label }, { "hair", c.hairPart }, { "hidden", c.hidden },
+                    { "selected", std::find(chosen.begin(), chosen.end(), c.geo) != chosen.end() } });
+            }
+        }
         std::size_t edited = 0;
         if (const auto it = g_edited.find(actor->GetFormID()); it != g_edited.end()) {
             edited = it->second.shapes.size();
@@ -1349,6 +1494,7 @@ namespace Hair
             { "runtime", (actor->GetFormID() >> 24) == 0xFF },
             { "loaded", loaded },
             { "hairShapes", shapes },
+            { "meshes", meshes },
             { "editable", edited },
             { "saved", saved ? ToJson(*saved) : json(nullptr) },
             { "current", ToJson(g_target.current) },

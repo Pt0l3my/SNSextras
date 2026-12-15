@@ -58,7 +58,8 @@ installed. SkyrimNet's own Settings page cannot grey out settings or show live i
 
 - **Open the SNSextras page:** stands in for a button. Flip it either way, press Save, and the page opens as soon as
   you close SkyrimNet's dashboard.
-- **Hotkey for the SNSextras page:** opens it in the game. Unset by default. SkyrimNet's Settings page keeps changes
+- **Hotkey for the SNSextras page:** opens it in the game, and closes it again (unless you are typing into one of its text
+  fields; in hair mode it leaves hair mode). Unset by default. SkyrimNet's Settings page keeps changes
   until you press **Save** there.
 
 SkyrimNet's plugin pages can only show switches, sliders, lists, hotkeys and text boxes (its dashboard has no button
@@ -191,12 +192,17 @@ each command is echoed to the console as `[script name] command`.
      moves. **Blend** is how far below that the hair moves the full amount (8 units by default); everything lower,
      a strand over the chest as much as the longest strand, moves by the same amount.
    - **Strands:** only the hair hanging in front of the head (over the chest; the default), only behind it, or all.
+   - **Meshes to bend:** the hairstyle's meshes, and the meshes of what the NPC wears on the head. A hood or wig that
+     takes the hair slot hides the NPC's own hair; the hair you then see belongs to that item, so tick its hair mesh
+     (the panel says when the NPC's own hair is hidden). The choice is saved with the fix.
+   - With the mouse over any slider, the arrow keys move it one step (five with Shift).
 4. **Camera:** turn it on (or move any slider) to look at the NPC from anywhere: **Orbit** goes around them (0 is in
    front), **Height** moves the view up or down from the head, **Zoom** is the distance, **Tilt** looks down from
    above. Off, or leaving hair mode, gives the game's camera back (it is the game's free camera, as `tfc`).
    **Light:** a light of SNSextras' own on the NPC while hair mode is on: **Brightness**, **Direction** (0 is in front
    of them), **Height** and **Warmth**.
-5. **Save** keeps it. **Revert** goes back to what is saved, **Center** back to the original hair (saving that removes
+5. **Save** keeps it. **Revert** puts every value of the Hair tab back to what is saved (or the defaults), **Center**
+   back to the original hair (saving that removes
    the fix). **Done**, or Escape, leaves the panel; unsaved changes are dropped.
 
 How: the DLL finds the NPC's hair in its face node (the hair head part and all its extra parts, every mesh of them),

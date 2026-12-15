@@ -14,7 +14,8 @@ namespace HairView
 {
     // { camera: { on, orbit (deg), height, zoom, tilt (deg) }, light: { on, brightness, direction (deg), height, warmth (0-1) } }
     void Apply(RE::Actor* a_actor, const json& a_view);
-    void End();                          // the game's camera back, the light removed
+    void End(bool a_updateCamera = true);   // the game's camera back, the light removed (no camera update while a save loads)
     void OnUnloaded(RE::FormID a_id);    // the lit NPC's 3D is going away
+    void OnGameLoaded();                 // a save has loaded: never leave the player in the free camera
     json State();                        // { camera: bool, light: bool } as they are now
 }

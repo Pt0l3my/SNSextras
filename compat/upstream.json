@@ -699,7 +699,7 @@
       "label": "GAME-HAIR-MESH",
       "upstream": "commonlibsse-ng",
       "kind": "writes",
-      "summary": "The hair module deep-copies an NPC's hair NiSkinPartition, gives the copy a dynamic vertex buffer and swaps it onto that NPC's NiSkinInstance under the skin lock (SE/AE offset 0x60); dynamic hair is edited in BSDynamicTriShape's vertex array; hair is found by head part editor ID in the face node",
+      "summary": "The hair module deep-copies an NPC's hair NiSkinPartition, gives the copy a dynamic vertex buffer and swaps it onto that NPC's NiSkinInstance under the skin lock (SE/AE offset 0x60); dynamic hair is edited in BSDynamicTriShape's vertex array; hair is found by head part editor ID in the face node; worn head gear (a hood or wig in the hair, head, long hair, circlet, ears or mod slots) is found with Actor::GetWornArmor and Actor::VisitArmorAddon, and a mesh hidden by it is told by NiAVObject::GetAppCulled up its parents",
       "checks": [
         {
           "type": "text-symbols",
@@ -751,6 +751,14 @@
           "glob": "**/src/RE/A/Actor.cpp",
           "symbols": [
             "GetObjectByName(facePart->formEditorID)"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/include/RE/A/Actor.h",
+          "symbols": [
+            "void                                    VisitArmorAddon(TESObjectARMO* a_armor, TESObjectARMA* a_arma, std::function<void(bool a_firstPerson, NiAVObject& a_obj)> a_visitor);",
+            "[[nodiscard]] TESObjectARMO*            GetWornArmor(BGSBipedObjectForm::BipedObjectSlot a_slot, bool a_noInit = false);"
           ]
         }
       ]
