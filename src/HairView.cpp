@@ -61,6 +61,18 @@ namespace
         return p;
     }
 
+    // What the camera turns around before it is moved: on the head's line (the head node is on the NPC's middle), at
+    // the height of the eyes (the skeleton's eye bone, or a little above the head node without one).
+    RE::NiPoint3 FaceWorld(RE::Actor* a_actor, bool& a_fromEyes)
+    {
+        static const RE::BSFixedString kEyes{ "NPCEyeBone" };
+        auto p = HeadWorld(a_actor);
+        auto* eyes = a_actor->GetNodeByName(kEyes);
+        a_fromEyes = eyes != nullptr;
+        p.z = eyes ? eyes->world.translate.z : p.z + 8.0f * a_actor->GetScale();
+        return p;
+    }
+
     void CameraOff(bool a_update = true)
     {
         if (!g_ownCamera) {
@@ -101,20 +113,28 @@ namespace
                 return;
             }
             g_ownCamera = true;
-            logger::info("hair: camera on the NPC (free camera)");
+            bool fromEyes = false;
+            FaceWorld(a_actor, fromEyes);
+            logger::info("hair: camera on the NPC (free camera), aimed at eye level ({})", fromEyes ? "the eye bone" : "no eye bone: a little above the head");
         }
         auto* state = cam->currentState ? static_cast<RE::FreeCameraState*>(cam->currentState.get()) : nullptr;
         if (!state || state->id != RE::CameraState::kFree) {
             return;
         }
         const float orbit = Num(a_c, "orbit", 0.0f, -180.0f, 180.0f) * kDegToRad;
-        const float tilt = Num(a_c, "tilt", 10.0f, -40.0f, 70.0f) * kDegToRad;
-        const float zoom = Num(a_c, "zoom", 80.0f, 15.0f, 400.0f) * std::max(a_actor->GetScale(), 0.1f);
-        const float height = Num(a_c, "height", -15.0f, -80.0f, 30.0f);
+        const float tilt = Num(a_c, "tilt", 0.0f, -85.0f, 85.0f) * kDegToRad;
+        const float zoom = Num(a_c, "zoom", 80.0f, 10.0f, 500.0f) * std::max(a_actor->GetScale(), 0.1f);
+        const float height = Num(a_c, "height", 0.0f, -140.0f, 50.0f);
+        const float panX = Num(a_c, "panX", 0.0f, -100.0f, 100.0f);   // toward the NPC's right
+        const float panY = Num(a_c, "panY", 0.0f, -100.0f, 100.0f);   // toward the NPC's front
 
-        auto focus = HeadWorld(a_actor);
+        bool fromEyes = false;
+        auto focus = FaceWorld(a_actor, fromEyes);
+        const float facing = a_actor->GetAngleZ();   // the NPC's front is (sin, cos), their right (cos, -sin)
+        focus.x += panX * std::cos(facing) + panY * std::sin(facing);
+        focus.y += -panX * std::sin(facing) + panY * std::cos(facing);
         focus.z += height;
-        const float a = a_actor->GetAngleZ() + orbit;   // 0: on the NPC's front, looking at them
+        const float a = facing + orbit;   // 0: on the NPC's front, looking at them
         const RE::NiPoint3 out{ std::sin(a) * std::cos(tilt), std::cos(a) * std::cos(tilt), std::sin(tilt) };
         const RE::NiPoint3 pos = focus + out * zoom;
         const RE::NiPoint3 look = out * -1.0f;   // unit length

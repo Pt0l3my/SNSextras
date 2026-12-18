@@ -115,7 +115,9 @@ namespace Config
                   { "partnerLearns", "shows" },   // shows | knows
                   { "thoughts", true }, { "cycleNotes", true }, { "holdMarasAnnouncement", true } } },
             { "names", { { "notice", true } } },
-            { "hair", { { "apply", true } } },   // saved hair fixes are applied whenever their NPC is around
+            // apply: saved hair fixes are applied whenever their NPC is around; mouseCamera: in hair mode the mouse
+            // (outside the panel) turns, moves and zooms the camera.
+            { "hair", { { "apply", true }, { "mouseCamera", true } } },
             { "general", { { "loadNotice", true }, { "pauseGame", true } } },
         };
     }

@@ -1,3 +1,10 @@
+SNSextras 1.6.1: move the hair camera with the mouse.
+
+- **Mouse camera** (Hair > Camera, "Move it with the mouse", on by default and kept for next time). Anywhere outside the panel, on any of its tabs: hold the left button and drag to turn around the NPC, sideways and over or under them (short of straight above or below); hold the right button and drag to move the view; the wheel zooms. Any of them turns the camera on.
+- **Reset to face** (was Reset view): the camera straight in front of the NPC, level with the eyes, at the default distance. The camera now turns around eye level (the skeleton's eye bone) instead of the head node, and its defaults are that face-on view; Height counts from eye level.
+- Wider camera ranges: Tilt -80 to 80, Height -130 to 40, Zoom 15 to 400.
+- Includes 1.6.0 (hair fixes per look, Curve apart) and earlier.
+
 SNSextras 1.6.0: hair fixes per look (with and without a hood), Curve apart.
 
 - **A fix per look.** A look is what the NPC wears on the head. The hair under a hood and the hair without it each keep their own fix, with their own values and meshes: adjust and save with the hood on, then again with it off. When the NPC takes the hood off or puts it on, that look's fix is applied within a few seconds, or the hair goes back to its own when the look has none. The panel shows "Fix for: <look>"; the Hair tab says which looks have a fix; "Remove this look's fix" removes only the current one. A fix saved before 1.6.0 still applies to every look that has none of its own, until that look gets one.

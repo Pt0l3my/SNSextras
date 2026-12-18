@@ -211,9 +211,13 @@ each command is echoed to the console as `[script name] command`.
      The list closes again with its header; what is ticked in it stays ticked and the header counts it.
    - With the mouse over any slider, the arrow keys move it one step (five with Shift). The **↺** next to a slider
      (and next to the pad's readout) puts that one value back to its default.
-4. **Camera:** turn it on (or move any slider) to look at the NPC from anywhere: **Orbit** goes around them (0 is in
-   front), **Height** moves the view up or down from the head, **Zoom** is the distance, **Tilt** looks down from
-   above. Off, or leaving hair mode, gives the game's camera back (it is the game's free camera, as `tfc`). While it is
+4. **Camera:** turn it on (or move any slider, or the mouse) to look at the NPC from anywhere: **Orbit** goes around
+   them (0 is in front), **Height** moves the view up or down from eye level, **Zoom** is the distance, **Tilt** looks
+   down from above (negative: up from below). With **Move it with the mouse** on (the default, kept for next time),
+   the mouse anywhere outside the panel drives it too: hold the left button and drag to turn around the NPC (sideways,
+   and over or under them, short of straight above or below), hold the right button and drag to move the view (the
+   point the camera turns around follows), and the wheel zooms. **Reset to face** puts the camera straight in front
+   of the NPC, level with the eyes (the skeleton's eye bone), at the default distance. Off, or leaving hair mode, gives the game's camera back (it is the game's free camera, as `tfc`). While it is
    on, the game's idle (auto-vanity) camera is held off; if it ever takes over anyway, or a save loads into the free or
    idle camera, the third-person camera comes back.
    **Light:** a light of SNSextras' own on the NPC while hair mode is on: **Brightness**, **Direction** (0 is in front

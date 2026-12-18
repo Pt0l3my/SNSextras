@@ -494,8 +494,8 @@
         <div class="card"><div class="hint">
           Below the height where the bend starts, the hair moves by the offset you set: a little at first, and the full amount once it is
           Blend units lower, so every strand that hangs below (over the chest as much as the longest one) moves alike, while the
-          hairline and the top of the head never move. The Camera and Light tabs of the panel give you a free camera around the NPC and
-          a light on them while you work. Strands decides which hair moves: what hangs in front of the head (over the
+          hairline and the top of the head never move. The Camera and Light tabs of the panel give you a free camera around the NPC (the
+          mouse turns, moves and zooms it outside the panel) and a light on them while you work. Strands decides which hair moves: what hangs in front of the head (over the
           chest), what hangs behind it, or all of it. The change is made to that NPC's own copy of the hair, so other NPCs with the same
           hairstyle stay as they are. Made for static hair: hair moved by physics (SMP, CBPC) follows its physics and may not keep the bend.
           Fixes are kept in Data/SKSE/Plugins/SNSextras_Hair.json, by plugin and form ID, so they survive saves and load order changes.
@@ -564,12 +564,14 @@
   </div>
   <div class="hp-pane" data-pane="camera" id="hpCamera">
     <label class="hp-sw"><span>Camera on the NPC</span><span class="sw"><input type="checkbox" id="camOn"><i></i></span></label>
+    <label class="hp-sw" title="Kept for next time"><span>Move it with the mouse</span><span class="sw"><input type="checkbox" data-key="hair.mouseCamera"><i></i></span></label>
+    <div class="hp-note" id="camMouseNote">Anywhere outside this panel: hold the left button and drag to turn around the NPC, the right button to move the view, the wheel to zoom.</div>
     <div class="hp-row"><span>Orbit</span><input type="range" min="-180" max="180" step="1" data-cam="orbit"><span class="v" data-camv="orbit"></span><button class="rst" data-rst-cam="orbit" title="Back to the default">↺</button></div>
-    <div class="hp-row"><span>Height</span><input type="range" min="-70" max="25" step="1" data-cam="height"><span class="v" data-camv="height"></span><button class="rst" data-rst-cam="height" title="Back to the default">↺</button></div>
-    <div class="hp-row"><span>Zoom</span><input type="range" min="20" max="300" step="1" data-cam="zoom"><span class="v" data-camv="zoom"></span><button class="rst" data-rst-cam="zoom" title="Back to the default">↺</button></div>
-    <div class="hp-row"><span>Tilt</span><input type="range" min="-30" max="60" step="1" data-cam="tilt"><span class="v" data-camv="tilt"></span><button class="rst" data-rst-cam="tilt" title="Back to the default">↺</button></div>
-    <div class="hp-btns"><button class="btn" id="camReset">Reset view</button></div>
-    <div class="hp-note">Moving a slider turns the camera on. Off, or leaving hair mode, gives the game's camera back.</div>
+    <div class="hp-row"><span>Height</span><input type="range" min="-130" max="40" step="1" data-cam="height"><span class="v" data-camv="height"></span><button class="rst" data-rst-cam="height" title="Back to the default">↺</button></div>
+    <div class="hp-row"><span>Zoom</span><input type="range" min="15" max="400" step="1" data-cam="zoom"><span class="v" data-camv="zoom"></span><button class="rst" data-rst-cam="zoom" title="Back to the default">↺</button></div>
+    <div class="hp-row"><span>Tilt</span><input type="range" min="-80" max="80" step="1" data-cam="tilt"><span class="v" data-camv="tilt"></span><button class="rst" data-rst-cam="tilt" title="Back to the default">↺</button></div>
+    <div class="hp-btns"><button class="btn" id="camReset" title="Straight in front of the NPC, level with the eyes, at the default distance">Reset to face</button></div>
+    <div class="hp-note">Moving a slider (or the mouse) turns the camera on. Off, or leaving hair mode, gives the game's camera back.</div>
   </div>
   <div class="hp-pane" data-pane="light" id="hpLight">
     <label class="hp-sw"><span>Light on the NPC</span><span class="sw"><input type="checkbox" id="lightOn"><i></i></span></label>
@@ -1151,7 +1153,9 @@
   var hairMode = false, hb = null, hbSent = '', hairTimer = 0, hairLast = 0, padDrag = false;
   var armedKey = '', armTimer = 0, meshMoreOpen = false, meshOpen = {}, meshPacks = [], savedAt = 0;
   var panelTab = 'hair', viewTimer = 0, viewLast = 0;
-  var VIEW_DEFAULT = { camera: { on: false, orbit: 0, height: -15, zoom: 80, tilt: 10 },
+  // Camera 0 / 0 / 0: straight in front of the NPC, level with the eyes. panX and panY move the point it turns around
+  // (toward the NPC's right and front); only the mouse changes them.
+  var VIEW_DEFAULT = { camera: { on: false, orbit: 0, height: 0, zoom: 80, tilt: 0, panX: 0, panY: 0 },
                        light: { on: false, brightness: 1.5, direction: 35, height: 10, warmth: 0.3 } };
   var hv = JSON.parse(JSON.stringify(VIEW_DEFAULT));
 
@@ -1171,10 +1175,12 @@
     document.querySelectorAll('#hpTabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === panelTab); });
     document.querySelectorAll('#hairPanel .hp-pane').forEach(function (el) { el.classList.toggle('on', el.getAttribute('data-pane') === panelTab); });
     $('camOn').checked = hv.camera.on; $('lightOn').checked = hv.light.on;
+    var hs = state && state.settings && state.settings.hair;
+    $('camMouseNote').style.display = hs && hs.mouseCamera === false ? 'none' : '';
     $('hpCamera').classList.toggle('hp-off', !hv.camera.on); $('hpLight').classList.toggle('hp-off', !hv.light.on);
     var fmt = {
-      orbit: function (v) { return v === 0 ? 'front' : Math.abs(v) === 180 ? 'back' : (v > 0 ? 'right ' : 'left ') + Math.abs(v) + '°'; },
-      height: function (v) { return signed(v); }, zoom: function (v) { return Math.round(v); }, tilt: function (v) { return v + '°'; },
+      orbit: function (v) { v = Math.round(v); return v === 0 ? 'front' : Math.abs(v) === 180 ? 'back' : (v > 0 ? 'right ' : 'left ') + Math.abs(v) + '°'; },
+      height: function (v) { return signed(v); }, zoom: function (v) { return Math.round(v); }, tilt: function (v) { return Math.round(v) + '°'; },
       brightness: function (v) { return v.toFixed(1); }, warmth: function (v) { return Math.round(v * 100) + '%'; }
     };
     fmt.direction = fmt.orbit;
@@ -1518,6 +1524,55 @@
     $('camOn').addEventListener('change', function () { hv.camera.on = $('camOn').checked; renderView(); sendView(); });
     $('lightOn').addEventListener('change', function () { hv.light.on = $('lightOn').checked; renderView(); sendView(); });
     $('camReset').addEventListener('click', function () { hv.camera = JSON.parse(JSON.stringify(VIEW_DEFAULT.camera)); hv.camera.on = true; renderView(); sendView(); });
+
+    // The mouse outside the panel (setting hair.mouseCamera): left drag turns the camera around the NPC (sideways and
+    // over or under), right drag moves the point it turns around, the wheel zooms. Any of them turns the camera on.
+    var camDrag = null, D2R = Math.PI / 180;
+    function t1(v) { return Math.round(v * 10) / 10; }
+    function onPanel(e) { return !!(e.target && e.target.closest && e.target.closest('#hairPanel')); }
+    function mouseCam(e) {
+      var h = state && state.settings && state.settings.hair;
+      return hairMode && !(h && h.mouseCamera === false) && !onPanel(e);
+    }
+    function camTurn(dx, dy) {
+      var c = hv.camera;
+      c.orbit = t1(((c.orbit + dx * 0.4) % 360 + 540) % 360 - 180);   // dragging right turns the NPC's front to the right
+      c.tilt = t1(clamp(c.tilt + dy * 0.3, -80, 80));                  // dragging down looks from higher up
+    }
+    function camPan(dx, dy) {
+      // Grab and drag: the view follows the mouse. In the NPC's space (x: their right, y: their front, z: up) the
+      // screen's right is (-cos o, sin o, 0) and its up (-sin o sin t, -cos o sin t, cos t).
+      var c = hv.camera, o = c.orbit * D2R, t = c.tilt * D2R, k = c.zoom / Math.max(window.innerHeight, 1);
+      var rx = -Math.cos(o), ry = Math.sin(o), ux = -Math.sin(o) * Math.sin(t), uy = -Math.cos(o) * Math.sin(t), uz = Math.cos(t);
+      c.panX = t1(clamp((c.panX || 0) + (-rx * dx + ux * dy) * k, -100, 100));
+      c.panY = t1(clamp((c.panY || 0) + (-ry * dx + uy * dy) * k, -100, 100));
+      c.height = t1(clamp(c.height + uz * dy * k, -130, 40));
+    }
+    function camDragEnd() { if (!camDrag) return; camDrag = null; sendView(); }
+    document.addEventListener('mousedown', function (e) {
+      if ((e.button !== 0 && e.button !== 2) || !mouseCam(e)) return;
+      e.preventDefault();
+      camDrag = { btn: e.button, x: e.clientX, y: e.clientY };
+    });
+    document.addEventListener('mousemove', function (e) {
+      if (!camDrag) return;
+      if (!hairMode) { camDrag = null; return; }
+      var dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y;
+      camDrag.x = e.clientX; camDrag.y = e.clientY;
+      if (!dx && !dy) return;
+      if (camDrag.btn === 0) camTurn(dx, dy); else camPan(dx, dy);
+      hv.camera.on = true; previewView();
+    });
+    document.addEventListener('mouseup', function (e) { if (camDrag && e.button === camDrag.btn) camDragEnd(); });
+    window.addEventListener('blur', camDragEnd);
+    document.addEventListener('contextmenu', function (e) { if (hairMode && !onPanel(e)) e.preventDefault(); });
+    document.addEventListener('wheel', function (e) {
+      if (!mouseCam(e)) return;
+      e.preventDefault();
+      var d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);   // pixels, lines or pages
+      hv.camera.zoom = t1(clamp(hv.camera.zoom * Math.exp(d * 0.0012), 15, 400));   // one notch: about 13%
+      hv.camera.on = true; previewView();
+    }, { passive: false });
     $('lightReset').addEventListener('click', function () { hv.light = JSON.parse(JSON.stringify(VIEW_DEFAULT.light)); hv.light.on = true; renderView(); sendView(); });
   }
 
@@ -1533,6 +1588,7 @@
     renderScripts();
     renderHair();
     renderHairPanel();
+    renderView();
     renderGeneral();
   }
 
@@ -1593,7 +1649,7 @@
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
     var demo = {
-      version: '1.6.0', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
+      version: '1.6.1', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
       settings: {
         modules: { omnisight: true, dedCum: true, pregnancy: true, names: true },
         omnisight: { ostimScenes: true, dedMarks: true },
@@ -1601,7 +1657,7 @@
         pregnancy: { signsAt: 6, suspectAt: 15, knowsAt: 30, showsAt: 45, paternity: 'suspected', partnerLearns: 'shows',
                      thoughts: true, cycleNotes: true, holdMarasAnnouncement: true },
         names: { notice: true },
-        hair: { apply: true },
+        hair: { apply: true, mouseCamera: true },
         general: { loadNotice: true, pauseGame: true }
       },
       hair: { savedCount: 2, apply: true,

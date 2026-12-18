@@ -800,7 +800,7 @@
       "label": "GAME-HAIR-VIEW",
       "upstream": "commonlibsse-ng",
       "kind": "calls",
-      "summary": "Hair mode's camera turns on the game's free camera (PlayerCamera::ToggleFreeCameraMode), sets FreeCameraState's translation and rotation (x pitch, y yaw) and calls PlayerCamera::Update; its light is a NiPointLight attached to the NPC and registered with ShadowSceneNode::AddLight / RemoveLight",
+      "summary": "Hair mode's camera turns on the game's free camera (PlayerCamera::ToggleFreeCameraMode), sets FreeCameraState's translation and rotation (x pitch, y yaw) and calls PlayerCamera::Update, aimed at eye level from the skeleton nodes 'NPC Head [Head]' and 'NPCEyeBone'; its light is a NiPointLight attached to the NPC and registered with ShadowSceneNode::AddLight / RemoveLight",
       "checks": [
         {
           "type": "text-symbols",
