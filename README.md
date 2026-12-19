@@ -23,7 +23,9 @@ M.A.R.A.S are detected on their own; each module can be switched off, and a modu
   conception-time announcement.
 - **NPC names.** NPCs Names Distributor (NND) leaves an NPC with its generic name for good when anything asks for the
   name before the NPC has loaded in the world. This module gets NND to name those NPCs as they load and after each save
-  load; names NPCs already have are kept.
+  load; names NPCs already have are kept. It also takes NND's name back out of an NPC's own name when another mod
+  built that name from NND's (Legendary Enemies' "Legendary": "Hrolf [Legendary Hrolf [Bandit]]" becomes
+  "Hrolf [Legendary Bandit]").
 - **Hair fixes.** Long hair that clips into an NPC's chest (or anywhere else below the head) can be bent away on the
   spot: target the NPC, open the page, drag the hair's ends while you watch, save. The fix belongs to that NPC and is
   applied whenever they are around. Needs no other mod.
@@ -271,6 +273,19 @@ NND's own form-delete handler for that NPC (only NND's, found by its address ins
 then asks for the name again, and NND names the NPC with its keyword. Each repair is logged
 (`names: [formID] 'Bandit' -> 'Hrolf [Bandit]'`). NND keeps the new names in the save as it does any other. NPCs that
 already have a name are never touched, and an NPC that NND still cannot name is tried once per load.
+
+**Doubled names.** NND answers every request for an NPC's display name (Papyrus `GetDisplayName` included) with its own
+name, the NPC's name as the game has it as the title: "Hrolf [Bandit]". A mod that reads that and writes it back with
+something added (Legendary Enemies: "Legendary " + the name) gives the NPC the own name "Legendary Hrolf [Bandit]", and
+NND, which takes that own name as the title, shows "Hrolf [Legendary Hrolf [Bandit]]". The DLL compares the NPC's own
+name (a name given with `SetDisplayName`, never a quest alias's) with what NND shows: NND's text around the own name
+there ("Hrolf [" and "]") is NND's format. Wherever that text sits around something inside the own name, it is taken
+out, innermost first ("Legendary Hrolf [Bandit]" becomes "Legendary Bandit"), and a run of up to three words that then
+stands twice in a row is kept once ("Legendary Legendary Bandit", from a mod that adds its word again because NND's
+name stood in front of it, becomes "Legendary Bandit"). NND then shows "Hrolf [Legendary Bandit]". Own names without
+NND's text in them are never changed. Checked as NPCs load, after each save load, and every 3 seconds for the NPCs
+around the player, since such mods rename NPCs a little after they appear; each one is logged
+(`names: [formID] own name '...' had NND's name in it ...; now '...', NND shows '...'`).
 
 ## What the DeD part changes
 

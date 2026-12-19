@@ -1,3 +1,9 @@
+SNSextras 1.6.2: doubled NPC names (NND with Legendary Enemies and similar mods).
+
+- **Doubled names untangled** (NPC names module). NND answers every request for an NPC's name with its own name ("Hrolf [Bandit]"). A mod that reads that and writes it back with something added, such as Legendary Enemies' "Legendary", gave the NPC the name "Legendary Hrolf [Bandit]", and NND showed "Hrolf [Legendary Hrolf [Bandit]]". SNSextras now takes NND's name back out of such names ("Legendary Bandit"), so NND shows "Hrolf [Legendary Bandit]"; a word the mod added twice is kept once. Names without NND's name in them, and quest alias names, are never changed. Checked as NPCs load, after each save load and every 3 seconds around you; each one is logged, and the NPC names tab counts them.
+- NPCs that already carry a doubled name in your save are fixed the next time they are near you.
+- Includes 1.6.1 (mouse camera in hair mode, Reset to face) and earlier.
+
 SNSextras 1.6.1: move the hair camera with the mouse.
 
 - **Mouse camera** (Hair > Camera, "Move it with the mouse", on by default and kept for next time). Anywhere outside the panel, on any of its tabs: hold the left button and drag to turn around the NPC, sideways and over or under them (short of straight above or below); hold the right button and drag to move the view; the wheel zooms. Any of them turns the camera on.

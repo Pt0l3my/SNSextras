@@ -553,6 +553,7 @@ namespace
             names.push_back("Name lists: " + std::to_string(n.lists) + (n.lists ? "" : " (install a name pack such as Tamrielic Names)"));
             names.push_back("NPCs SNSextras got it to name: " + std::to_string(n.repairedSession) + " this session, " +
                             std::to_string(n.repairedLastLoad) + " at the last load");
+            names.push_back("Own names NND's name was taken out of: " + std::to_string(n.untangledSession) + " this session");
         } else {
             names.push_back("Not installed: NPC names stays off");
         }
@@ -579,7 +580,8 @@ namespace Integration
         {
             const auto n = Names::GetStatus();
             j["names"] = { { "nnd", n.nnd }, { "version", n.version }, { "lists", n.lists }, { "handler", n.handler },
-                { "repairedLastLoad", n.repairedLastLoad }, { "repairedSession", n.repairedSession }, { "recent", n.recent } };
+                { "repairedLastLoad", n.repairedLastLoad }, { "repairedSession", n.repairedSession },
+                { "untangledSession", n.untangledSession }, { "recent", n.recent } };
         }
         j["parts"] = {
             { "dedMarks", DedCumAvailable(d) },

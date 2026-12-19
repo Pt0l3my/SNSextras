@@ -701,6 +701,29 @@
       ]
     },
     {
+      "label": "NND-NESTED-NAME",
+      "upstream": "nnd",
+      "kind": "reads",
+      "summary": "NND's GetDisplayFullName hook answers with its 'Other' context name, whose default title is the game's own name for the NPC (its ExtraTextDisplayData name, else its base name), filled into the [name]/[title] format; the NPC names module takes NND's text around the own name back out of own names a mod wrote it into",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/src/Distributor.cpp",
+          "symbols": [
+            "return Naming::Default::GetDisplayFullName(actor);",
+            "clib_util::string::replace_first_instance(formattedDisplayName, \"[title]\", effectiveTitle);"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/src/Hooks.cpp",
+          "symbols": [
+            "return GetName(Options::NameContext::kOther, a_this, originalName);"
+          ]
+        }
+      ]
+    },
+    {
       "label": "GAME-HAIR-MESH",
       "upstream": "commonlibsse-ng",
       "kind": "writes",

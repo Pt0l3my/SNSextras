@@ -13,6 +13,11 @@
 // SNX:NND-BLANK-CACHE: NND (Distributor.cpp) caches an empty name for an NPC it cannot name and only retries when its
 // name lists change; its TESFormDeleteEvent handler does nothing but drop that NPC's cached entry; and its API's
 // GetName returns nothing for such an NPC (and the name for any NPC it has named, obscured or not).
+// SNX:NND-NESTED-NAME: NND's hook of TESObjectREFR::GetDisplayFullName (what Papyrus GetDisplayName calls) answers with
+// NND's display name for its "Other" context; NND's default title is the NPC's name as the game has it (its own name,
+// ExtraTextDisplayData, else its base record's), and the display name is NND's [name]/[title] format filled in, so
+// NND's answer is that name with NND's text around it. NND's own NameFixer treats names with more than one '[' or '('
+// as nested.
 // SNX:NND-NAME-LISTS: name lists are Data/SKSE/Plugins/NPCsNamesDistributor/<Keyword>.json, used for NPCs that carry
 // the keyword of the same name (Tamrielic Names hands them out through SPID).
 
@@ -112,12 +117,16 @@ namespace
         return false;
     }
 
-    void Record(const std::string& a_line, bool a_atLoad)
+    void Record(const std::string& a_line, bool a_atLoad, bool a_untangled = false)
     {
         std::scoped_lock lock(g_lock);
-        ++g_status.repairedSession;
-        if (a_atLoad) {
-            ++g_status.repairedLastLoad;
+        if (a_untangled) {
+            ++g_status.untangledSession;
+        } else {
+            ++g_status.repairedSession;
+            if (a_atLoad) {
+                ++g_status.repairedLastLoad;
+            }
         }
         g_status.recent.insert(g_status.recent.begin(), a_line);
         if (g_status.recent.size() > 12) {
@@ -158,7 +167,125 @@ namespace
         return true;
     }
 
+    // The NPC's own name when it was given one by name (SetDisplayName), not by a quest alias or a message; else null.
+    RE::ExtraTextDisplayData* OwnName(RE::Actor* a_actor, std::string& a_name)
+    {
+        auto* text = a_actor->extraList.GetByType<RE::ExtraTextDisplayData>();
+        if (!text || text->displayNameText || text->ownerQuest) {
+            return nullptr;
+        }
+        const char* n = text->GetDisplayName(a_actor->GetActorBase(), 0.0f);
+        if (!n || !*n) {
+            return nullptr;
+        }
+        a_name = n;
+        return text;
+    }
+
+    // NND's name taken back out of an NPC's own name, or "" when there is none in it. a_shown is what NND shows for the
+    // NPC: its format around the own name (a_own), so the text before and after the own name there ("Hrolf [" and "]")
+    // is NND's. Wherever that text sits around something X inside the own name, a mod read NND's name for X and wrote it
+    // back: it is put back as X. "Legendary Hrolf [Bandit]" -> "Legendary Bandit". Innermost first, a few levels deep.
+    std::string Untangled(const std::string& a_own, const std::string& a_shown)
+    {
+        const auto at = a_shown.find(a_own);
+        if (a_own.empty() || at == std::string::npos || a_shown.size() == a_own.size()) {
+            return {};
+        }
+        const auto pre = a_shown.substr(0, at);
+        const auto post = a_shown.substr(at + a_own.size());
+        auto name = a_own;
+        for (int level = 0; level < 4; ++level) {
+            if (!pre.empty()) {
+                const auto from = name.rfind(pre);
+                if (from == std::string::npos) {
+                    break;
+                }
+                const auto x = from + pre.size();
+                const auto to = post.empty() ? name.size() : name.find(post, x);
+                if (to == std::string::npos) {
+                    break;
+                }
+                name = name.substr(0, from) + name.substr(x, to - x) + name.substr(to + post.size());
+            } else {
+                const auto p = name.find(post);
+                if (p == std::string::npos) {
+                    break;
+                }
+                name.erase(p, post.size());
+            }
+        }
+        // What the mod added may now stand twice ("Legendary Legendary Bandit"): a mod that adds it when the name does
+        // not start with it yet saw NND's name in front. A run of up to three words repeated at once is kept once.
+        std::vector<std::string> words;
+        for (std::size_t i = 0; i < name.size();) {
+            const auto end = std::min(name.find(' ', i), name.size());
+            if (end > i) {
+                words.push_back(name.substr(i, end - i));
+            }
+            i = end + 1;
+        }
+        for (bool again = true; again;) {
+            again = false;
+            for (std::size_t k = 1; k <= 3 && !again; ++k) {
+                for (std::size_t i = 0; i + 2 * k <= words.size() && !again; ++i) {
+                    if (std::equal(words.begin() + i, words.begin() + i + k, words.begin() + i + k)) {
+                        words.erase(words.begin() + i + k, words.begin() + i + 2 * k);
+                        again = true;
+                    }
+                }
+            }
+        }
+        name.clear();
+        for (const auto& w : words) {
+            name += (name.empty() ? "" : " ") + w;
+        }
+        return name == a_own ? std::string{} : name;
+    }
+
+    // Game thread. True when NND's name was taken out of this NPC's own name.
+    bool Untangle(RE::Actor* a_actor, bool a_atLoad)
+    {
+        if (!a_actor || a_actor->IsPlayerRef() || !g_nnd) {
+            return false;
+        }
+        std::string own;
+        auto* text = OwnName(a_actor, own);
+        if (!text) {
+            return false;
+        }
+        const auto shown = NndName(a_actor);
+        const auto fixed = shown.empty() ? std::string{} : Untangled(own, shown);
+        if (fixed.empty()) {
+            return false;
+        }
+        text->SetName(fixed.c_str());
+        const auto now = NndName(a_actor);
+        logger::info("names: [{:08X}] own name '{}' had NND's name in it (a mod read the name and wrote it back); now '{}', NND shows '{}'",
+            a_actor->GetFormID(), own, fixed, now);
+        Record(own + " -> " + fixed + " (shown: " + now + ")", a_atLoad, true);
+        if (!a_atLoad) {
+            Page::Refresh();
+        }
+        return true;
+    }
+
     bool ModuleOn() { return Integration::CurrentSettings().namesModule; }
+
+    // Every few seconds: the NPCs around the player whose own name has NND's name in it.
+    void UntangleAround()
+    {
+        if (g_loading || !ModuleOn() || !g_nnd) {
+            return;
+        }
+        if (auto* lists = RE::ProcessLists::GetSingleton()) {
+            for (auto& handle : lists->highActorHandles) {
+                if (auto actor = handle.get(); actor) {
+                    Untangle(actor.get(), false);
+                }
+            }
+        }
+    }
 
     void SweepAroundPlayer()
     {
@@ -181,18 +308,19 @@ namespace
         if (!ModuleOn() || !g_sink || !g_nnd) {
             return;
         }
-        int checked = 0, repaired = 0;
+        int checked = 0, repaired = 0, untangled = 0;
         if (auto* lists = RE::ProcessLists::GetSingleton()) {
             for (auto* handles : { &lists->highActorHandles, &lists->middleHighActorHandles, &lists->middleLowActorHandles, &lists->lowActorHandles }) {
                 for (auto& handle : *handles) {
                     if (auto actor = handle.get(); actor) {
                         ++checked;
                         repaired += Check(actor.get(), true) ? 1 : 0;
+                        untangled += Untangle(actor.get(), true) ? 1 : 0;
                     }
                 }
             }
         }
-        logger::info("names: after the load, {} NPC(s) checked, {} repaired", checked, repaired);
+        logger::info("names: after the load, {} NPC(s) checked, {} repaired, {} own name(s) untangled from NND's", checked, repaired, untangled);
         Integration::DetectionChanged();
         if (repaired > 0 && Integration::CurrentSettings().namesNotice) {
             const auto text = std::format("SNSextras: named {} NPC{} that NPCs Names Distributor had left without a name.", repaired, repaired == 1 ? "" : "s");
@@ -220,6 +348,7 @@ namespace
                     }
                     if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(id)) {
                         Check(actor, false);
+                        Untangle(actor, false);
                     }
                 });
             }
@@ -251,6 +380,14 @@ namespace Names
             if (auto* holder = RE::ScriptEventSourceHolder::GetSingleton()) {
                 holder->AddEventSink<RE::TESObjectLoadedEvent>(LoadedSink::Get());
             }
+        }
+        if (g_nnd) {
+            std::thread([]() {
+                for (;;) {
+                    std::this_thread::sleep_for(3s);
+                    RunOnGameThread([]() { UntangleAround(); });
+                }
+            }).detach();
         }
     }
 

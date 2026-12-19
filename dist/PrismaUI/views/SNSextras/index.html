@@ -477,6 +477,13 @@
           shows the game's own name for an NPC who now carries a name-list keyword, it makes NND forget that NPC, and NND names them on the spot.
           Unique NPCs, and NPCs no name list covers (creatures, races without a list), keep their own names: that is how NND works.
         </div></div>
+        <h3>Doubled names</h3>
+        <div class="card"><div class="hint">
+          NND answers every request for an NPC's name with its own name, for example "Hrolf [Bandit]". A mod that reads that and writes it
+          back with something added (Legendary Enemies' "Legendary") gives the NPC the name "Legendary Hrolf [Bandit]", and NND then shows
+          "Hrolf [Legendary Hrolf [Bandit]]". This module takes NND's name back out of such names ("Legendary Bandit"), so NND shows
+          "Hrolf [Legendary Bandit]". Names without NND's name in them are never changed.
+        </div></div>
       </section>
 
       <section id="tab-hair">
@@ -1042,7 +1049,7 @@
     omnisight: { name: 'OmniSight scenes', what: 'OStim scenes described in OmniSight scene captures.' },
     dedCum: { name: 'DeD cum comments', what: 'Cum marks reach only NPCs who can see them, outside scenes.' },
     pregnancy: { name: 'Natural pregnancy', what: 'Pregnancy noticed in stages; others learn once it shows.' },
-    names: { name: 'NPC names', what: 'NPCs that NPCs Names Distributor left nameless get their name.' }
+    names: { name: 'NPC names', what: "NPCs that NPCs Names Distributor left nameless get their name, and names other mods built from NND's get NND's name taken back out." }
   };
 
   function moduleStatus(id) {
@@ -1132,7 +1139,9 @@
       return;
     }
     $('namesCounts').textContent = (n.repairedSession || 0) + ' NPC' + (n.repairedSession === 1 ? '' : 's') + ' named this session, ' +
-      (n.repairedLastLoad || 0) + ' of them at the last save load. ' + (n.lists || 0) + ' name list' + (n.lists === 1 ? '' : 's') +
+      (n.repairedLastLoad || 0) + ' of them at the last save load. ' +
+      (n.untangledSession ? n.untangledSession + ' doubled name' + (n.untangledSession === 1 ? '' : 's') + ' untangled this session. ' : '') +
+      (n.lists || 0) + ' name list' + (n.lists === 1 ? '' : 's') +
       ' found' + (n.version ? ' (NND ' + n.version + ')' : '') + '.';
     $('namesRecent').innerHTML = (n.recent || []).length ?
       '<table><thead><tr><th>Latest</th></tr></thead><tbody>' + n.recent.map(function (r) { return '<tr><td>' + esc(r) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
@@ -1649,7 +1658,7 @@
   // ---- demo (a browser, ?demo) --------------------------------------------------------------------------------
   if (typeof window.snsx !== 'function' && /[?&]demo\b/.test(location.search)) {
     var demo = {
-      version: '1.6.1', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
+      version: '1.6.2', host: 'Magelight UI 1.11.0', open: true, hotkey: 78,
       settings: {
         modules: { omnisight: true, dedCum: true, pregnancy: true, names: true },
         omnisight: { ostimScenes: true, dedMarks: true },
@@ -1681,8 +1690,8 @@
         { id: 'a3', name: 'Clear weather', lines: ['fw 81a', 'set timescale to 6', 'player.modav carryweight 200'] }
       ],
       scriptRun: {},
-      names: { nnd: true, version: '2.6.4', lists: 18, handler: true, repairedLastLoad: 3, repairedSession: 5,
-               recent: ['Bandit -> Hrolf Ulfsson [Bandit]', 'Whiterun Guard -> Torvar [Whiterun Guard]', 'Farmer -> Ysolda Brannsdottir [Farmer]'] },
+      names: { nnd: true, version: '2.6.4', lists: 18, handler: true, repairedLastLoad: 3, repairedSession: 5, untangledSession: 1,
+               recent: ['Legendary Hrolf Ulfsson [Bandit] -> Legendary Bandit (shown: Hrolf Ulfsson [Legendary Bandit])', 'Bandit -> Hrolf Ulfsson [Bandit]', 'Whiterun Guard -> Torvar [Whiterun Guard]', 'Farmer -> Ysolda Brannsdottir [Farmer]'] },
       modules: { omnisight: { available: true, needs: 'OStimNet' },
                  dedCum: { available: true, needs: "DeD's cum module (DeD_Cum.esp with DeDService.dll)" },
                  pregnancy: { available: true, needs: 'Fertility Mode Reloaded' },
