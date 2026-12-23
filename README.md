@@ -208,7 +208,8 @@ each command is echoed to the console as `[script name] command`.
    - **Strands:** only the hair hanging in front of the head (over the chest; the default), only behind it, or all.
    - **Meshes to bend:** the hairstyle's meshes, and the meshes of what the NPC wears on the head. A hood or wig that
      takes the hair slot hides the NPC's own hair; the hair you then see belongs to that item, so tick its hair mesh
-     (the panel says when the NPC's own hair is hidden). The choice is saved with the fix; with every box unticked,
+     (the panel says when the NPC's own hair is hidden). Until you change the ticks, the hairstyle that shows and every
+     shown mesh with "hair" in its name (a hood's hair, a hairline, in any pack) are ticked. The choice is saved with the fix; with every box unticked,
      nothing is bent. Items worn in the head, hair, long hair, circlet and ears slots are listed. Meshes come in packs:
      the hairstyle, and each worn item. A pack's box ticks all of its meshes (it shows a dash when only some are
      ticked); **▸** opens the pack to tick them one by one. The game can build an item's model once per slot it

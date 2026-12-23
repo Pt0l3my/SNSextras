@@ -1,3 +1,9 @@
+SNSextras 1.6.5: bigger tick boxes in the hair editor, "hair" meshes ticked by default.
+
+- **Bigger tick boxes** in the hair editor's mesh list, drawn by the page itself (the host's own checkbox was tiny): a gold box with a tick, a dash for a pack with only some meshes ticked.
+- **Meshes with "hair" in their name are ticked by default**, in any pack (a hood's hair, a hairline in the Face pack), along with the hairstyle that shows, until you change the ticks. A fix saved without changing the ticks bends them too.
+- Includes 1.6.4 (the page hotkey does nothing while a menu is open), 1.6.3 (settings in SKSE Menu Framework's menu) and earlier.
+
 SNSextras 1.6.4: the page hotkey waits until you leave menus.
 
 - **The page hotkey does nothing while you are in a menu**: any menu that pauses the game, shows the cursor, is modal or takes menu controls (the inventory and other vanilla menus, SkyUI's and other mods' menus, message boxes, the dialogue menu, the console), a SKSE Menu Framework window, or another mod's page that has input. HUD menus such as QuickLoot and TrueHUD do not count. The "Open the SNSextras page" switch on SkyrimNet's Settings page waits the same way.

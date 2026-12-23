@@ -29,6 +29,7 @@ namespace Hair
         std::string strands = "front";   // front | back | all
         std::vector<std::string> meshes;  // the meshes it goes on ("hair:<name>", "worn:<name>[@<copy>]", "more:...")
         bool meshesChosen = false;        // the user chose them (an empty choice is none); otherwise: the hair that shows
+                                          // and every shown mesh with "hair" in its name
     };
 
     void OnDataLoaded();      // load the saved bends; watch NPCs loading

@@ -528,7 +528,18 @@ namespace
     // Whether a bend names a mesh from the scan of the whole NPC (only then is that scan needed to apply it).
     bool NamesMore(const Hair::Bend& a_b)
     {
+        if (!a_b.meshesChosen && a_b.meshes.empty()) {
+            return true;   // the default ticks meshes named "hair" anywhere on the NPC
+        }
         return std::any_of(a_b.meshes.begin(), a_b.meshes.end(), [](const std::string& k) { return k.starts_with("more:"); });
+    }
+
+    // A mesh with "hair" in its name (any case): ticked by default with the hairstyle ("HoodHair", a hairline).
+    bool NamedHair(const std::string& a_label)
+    {
+        std::string lower = a_label;
+        std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return lower.find("hair") != std::string::npos;
     }
 
     // The copy index of a worn item's model a mesh sits in ("[<n>]" after the item's form ID in a node above it), or -1.
@@ -729,8 +740,9 @@ namespace
             }
             return out;
         }
+        // Nothing chosen: the hairstyle that shows, and every shown mesh with "hair" in its name.
         for (const auto& c : a_cands) {
-            if (c.hairPart && !c.hidden) {
+            if ((c.hairPart || NamedHair(c.label)) && !c.hidden) {
                 out.push_back(c.geo);
             }
         }
