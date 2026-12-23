@@ -4,6 +4,7 @@
 #include "Hair.h"
 #include "Integration.h"
 #include "Names.h"
+#include "Menu.h"
 #include "Page.h"
 
 SKSEPluginInfo(
@@ -28,6 +29,7 @@ namespace
             Hair::OnDataLoaded();
             Integration::OnDataLoaded();
             Page::Init();
+            Menu::Register();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
             Fertility::SetWorldReady(false);

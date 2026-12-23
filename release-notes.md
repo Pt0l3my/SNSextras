@@ -1,3 +1,8 @@
+SNSextras 1.6.3: settings in SKSE Menu Framework's menu.
+
+- **SKSE Menu Framework** (optional, Nexus 120352): its in-game menu now has SNSextras > Settings, with a button that opens the SNSextras page, the page hotkey as SkyrimNet has it, and the page's settings: each module's switch (greyed out when its mod is missing) with its settings, hair, and general. Changes are saved and applied at once, exactly as on the page. Without SKSE Menu Framework nothing changes; the page keeps every setting as before.
+- Includes 1.6.2 (doubled NPC names untangled), 1.6.1 (mouse camera in hair mode) and earlier.
+
 SNSextras 1.6.2: doubled NPC names (NND with Legendary Enemies and similar mods).
 
 - **Doubled names untangled** (NPC names module). NND answers every request for an NPC's name with its own name ("Hrolf [Bandit]"). A mod that reads that and writes it back with something added, such as Legendary Enemies' "Legendary", gave the NPC the name "Legendary Hrolf [Bandit]", and NND showed "Hrolf [Legendary Hrolf [Bandit]]". SNSextras now takes NND's name back out of such names ("Legendary Bandit"), so NND shows "Hrolf [Legendary Bandit]"; a word the mod added twice is kept once. Names without NND's name in them, and quest alias names, are never changed. Checked as NPCs load, after each save load and every 3 seconds around you; each one is logged, and the NPC names tab counts them.

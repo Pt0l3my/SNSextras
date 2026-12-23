@@ -564,6 +564,17 @@ namespace
 
 namespace Integration
 {
+    json Modules()
+    {
+        const auto d = Snapshot();
+        return {
+            { "omnisight", { { "available", OmniSightAvailable(d) }, { "needs", "OStimNet" } } },
+            { "dedCum", { { "available", DedCumAvailable(d) }, { "needs", "DeD's cum module (DeD_Cum.esp with DeDService.dll)" } } },
+            { "pregnancy", { { "available", PregnancyAvailable(d) }, { "needs", "Fertility Mode Reloaded" } } },
+            { "names", { { "available", Names::Available() }, { "needs", "NPCs Names Distributor with a name pack (such as Tamrielic Names)" } } },
+        };
+    }
+
     json PageState()
     {
         const auto d = Snapshot();
@@ -571,12 +582,7 @@ namespace Integration
         j["version"] = PLUGIN_VERSION;
         j["host"] = Page::HostName();
         j["settings"] = Config::Raw();
-        j["modules"] = {
-            { "omnisight", { { "available", OmniSightAvailable(d) }, { "needs", "OStimNet" } } },
-            { "dedCum", { { "available", DedCumAvailable(d) }, { "needs", "DeD's cum module (DeD_Cum.esp with DeDService.dll)" } } },
-            { "pregnancy", { { "available", PregnancyAvailable(d) }, { "needs", "Fertility Mode Reloaded" } } },
-            { "names", { { "available", Names::Available() }, { "needs", "NPCs Names Distributor with a name pack (such as Tamrielic Names)" } } },
-        };
+        j["modules"] = Modules();
         {
             const auto n = Names::GetStatus();
             j["names"] = { { "nnd", n.nnd }, { "version", n.version }, { "lists", n.lists }, { "handler", n.handler },

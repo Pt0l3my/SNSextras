@@ -38,6 +38,7 @@ M.A.R.A.S are detected on their own; each module can be switched off, and a modu
 - Optional: Fertility Mode Reloaded 1.0.7 or later (natural pregnancy), with SeverActions and M.A.R.A.S optional.
 - Optional: NPCs Names Distributor 2.6 or later with a name pack such as Tamrielic Names (NPC names).
 - For the SNSextras page: Magelight UI 0.30.1 or later, or PrismaUI (SkyrimNet needs one of them anyway).
+- Optional: SKSE Menu Framework (Nexus 120352), for the settings in its in-game menu as well.
 
 ## Install
 
@@ -82,6 +83,11 @@ The page has eight tabs:
 
 Every change is saved at once, to `Data/SKSE/Plugins/SNSextras.json` (MO2 keeps it in Overwrite), and takes effect
 at once.
+
+**SKSE Menu Framework:** with that mod installed, its in-game menu (its own hotkey) has **SNSextras > Settings**: a
+button that opens the SNSextras page, the page hotkey as SkyrimNet has it, and the same settings as the page's tabs
+(each module's switch, greyed out when its mod is missing, with its settings below it; hair; general), with the
+page's wording in the tooltips. A change there is saved and applied exactly like one on the page.
 
 ### Modules
 
@@ -330,6 +336,8 @@ workflow with a version such as `v1.0.0`, or push a `v*` tag.
 - SkyrimNet plugin API headers (`include/skyrimnet/`): MIT, Fateless.Ai, see `include/skyrimnet/LICENSE-SkyrimNet-API.txt`.
 - Magelight UI and PrismaUI API headers (`include/magelight/`, `include/prismaui/`): vendored for the page host, see
   each folder's `VENDORED.md` (and `LICENSE-Magelight.txt`). Neither header is in the release zip.
+- SKSE Menu Framework API header (`include/smf/`): MIT, Thiago Kaique, see `include/smf/VENDORED.md` and
+  `LICENSE-SKSEMenuFramework.txt`. Not in the release zip.
 - Delectatio et Dominium: the three replaced DeD files are modified copies of DeD's, MIT, see `THIRD-PARTY-NOTICES.md`.
 - OmniSight OStim scene prompt: based on Severause's Omnisight_Ostim prompt.
 - SeverActions and M.A.R.A.S: the natural-pregnancy files that replace theirs are written from scratch. They use

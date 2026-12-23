@@ -42,6 +42,8 @@ namespace Integration
 
     // Everything the SNSextras page shows: settings, modules, detected mods and their versions, warnings.
     json PageState();
+    // Each module: { available, needs }. Any thread.
+    json Modules();
     // A change from the page: saved, then applied (DeD's ambient cue, M.A.R.A.S's announcement). Game thread.
     void ApplySettings(const json& a_change);
 

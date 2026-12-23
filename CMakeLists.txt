@@ -8,7 +8,7 @@ if(NOT DEFINED VCPKG_TARGET_TRIPLET)
     set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
 endif()
 
-project(SNSextras VERSION 1.6.2 LANGUAGES CXX)
+project(SNSextras VERSION 1.6.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +39,7 @@ add_library(${PROJECT_NAME} SHARED
     src/Page.cpp
     src/HostMagelight.cpp
     src/HostPrisma.cpp
+    src/Menu.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/version.rc
 )
 
@@ -47,6 +48,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     include/magelight
     include/prismaui
     include/skyrimnet
+    include/smf
 )
 
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)
