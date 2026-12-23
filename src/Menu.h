@@ -7,4 +7,5 @@
 namespace Menu
 {
     void Register();
+    bool WindowOpen();   // a SKSE Menu Framework window that blocks input is open (false without that mod)
 }

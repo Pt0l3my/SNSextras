@@ -303,12 +303,20 @@ namespace
 
 namespace Menu
 {
+    namespace
+    {
+        std::atomic_bool g_installed{ false };
+    }
+
+    bool WindowOpen() { return g_installed.load() && SKSEMenuFramework::IsAnyBlockingWindowOpened(); }
+
     void Register()
     {
         if (!SKSEMenuFramework::IsInstalled()) {
             logger::info("menu: SKSE Menu Framework is not installed; the settings are on the SNSextras page");
             return;
         }
+        g_installed = true;
         SKSEMenuFramework::SetSection("SNSextras");
         SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
         logger::info("menu: settings added to SKSE Menu Framework's menu (SNSextras > Settings)");

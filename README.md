@@ -62,8 +62,11 @@ installed. SkyrimNet's own Settings page cannot grey out settings or show live i
 - **Open the SNSextras page:** stands in for a button. Flip it either way, press Save, and the page opens as soon as
   you close SkyrimNet's dashboard.
 - **Hotkey for the SNSextras page:** opens it in the game, and closes it again (unless you are typing into one of its text
-  fields; in hair mode it leaves hair mode). Unset by default. SkyrimNet's Settings page keeps changes
-  until you press **Save** there.
+  fields; in hair mode it leaves hair mode). It does nothing while you are in a menu: any menu that pauses the game,
+  shows the cursor, is modal or takes menu controls (the inventory and other vanilla menus, SkyUI's and other mods'
+  menus, message boxes, the dialogue menu, the console), a SKSE Menu Framework window, or another mod's page that has
+  input. HUD menus such as QuickLoot and TrueHUD do not count. Unset by default. SkyrimNet's Settings page keeps
+  changes until you press **Save** there.
 
 SkyrimNet's plugin pages can only show switches, sliders, lists, hotkeys and text boxes (its dashboard has no button
 for plugins), which is why opening the page is a switch.

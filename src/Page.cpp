@@ -5,8 +5,10 @@
 #include "Hair.h"
 #include "HairView.h"
 #include "Integration.h"
+#include "Menu.h"
 
 #include <thread>
+#include <unordered_set>
 
 #include <windows.h>   // MapVirtualKeyW, GetKeyState (after CommonLib, as the SkyrimNet API header does)
 
@@ -50,10 +52,39 @@ namespace
         }
     }
 
-    bool ConsoleOpen()
+    // Game thread. What keeps the hotkey from opening the page, or "": any menu the player is in (one that pauses the
+    // game, shows the cursor, is modal or takes menu controls: the inventory, SkyUI's, a mod's own, a message box, the
+    // dialogue menu, the console), a SKSE Menu Framework window, or another mod's page that has input. Menus that are
+    // part of play (the HUD, QuickLoot, TrueHUD and other HUD menus) do not count.
+    std::string HotkeyBlocker()
     {
-        auto* ui = RE::UI::GetSingleton();
-        return ui && ui->IsMenuOpen(RE::Console::MENU_NAME);
+        if (auto* ui = RE::UI::GetSingleton()) {
+            static const std::unordered_set<std::string_view> kPlay = { "HUD Menu", "Fader Menu", "Cursor Menu",
+                "Kinect Menu", "LoadWaitSpinner", "Mist Menu" };
+            for (const auto& menu : ui->menuStack) {
+                if (!menu || menu->AlwaysOpen() ||
+                    !(menu->PausesGame() || menu->UsesCursor() || menu->Modal() || menu->UsesMenuContext())) {
+                    continue;
+                }
+                std::string name = "a menu";
+                for (const auto& [menuName, entry] : ui->menuMap) {
+                    if (entry.menu.get() == menu.get()) {
+                        name = menuName.c_str();
+                        break;
+                    }
+                }
+                if (!kPlay.contains(name)) {
+                    return name;
+                }
+            }
+        }
+        if (Menu::WindowOpen()) {
+            return "a SKSE Menu Framework window";
+        }
+        if (g_host && g_host->OtherUIActive()) {
+            return "another mod's page";
+        }
+        return {};
     }
 
     // SNX:SN-PLUGIN-SETTINGS: SkyrimNet's hotkey fields hold Windows virtual-key codes (its dashboard records them, and
@@ -130,9 +161,14 @@ namespace
                     // Never while another page (SkyrimNet's chat) is typing.
                     RunOnGameThread([]() {
                         const bool justClosed = std::chrono::steady_clock::now() - g_closedAt < 600ms;
-                        if (!justClosed && !g_open && !g_opening && !ConsoleOpen() && g_host && !g_host->OtherUIActive()) {
-                            Page::Open();
+                        if (justClosed || g_open || g_opening || !g_host) {
+                            return;
                         }
+                        if (const auto blocker = HotkeyBlocker(); !blocker.empty()) {
+                            logger::debug("page: hotkey ignored, {} is open", blocker);
+                            return;
+                        }
+                        Page::Open();
                     });
                 }
             }
@@ -173,7 +209,7 @@ namespace
                     RunOnGameThread([]() { g_pending = true; });
                 }
                 RunOnGameThread([]() {
-                    if (g_pending && g_host && !g_open && !g_opening && !g_host->OtherUIActive() && !ConsoleOpen()) {
+                    if (g_pending && g_host && !g_open && !g_opening && HotkeyBlocker().empty()) {
                         g_pending = false;
                         Page::Open();
                     }

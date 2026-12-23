@@ -1,3 +1,8 @@
+SNSextras 1.6.4: the page hotkey waits until you leave menus.
+
+- **The page hotkey does nothing while you are in a menu**: any menu that pauses the game, shows the cursor, is modal or takes menu controls (the inventory and other vanilla menus, SkyUI's and other mods' menus, message boxes, the dialogue menu, the console), a SKSE Menu Framework window, or another mod's page that has input. HUD menus such as QuickLoot and TrueHUD do not count. The "Open the SNSextras page" switch on SkyrimNet's Settings page waits the same way.
+- Includes 1.6.3 (settings in SKSE Menu Framework's menu), 1.6.2 (doubled NPC names untangled) and earlier.
+
 SNSextras 1.6.3: settings in SKSE Menu Framework's menu.
 
 - **SKSE Menu Framework** (optional, Nexus 120352): its in-game menu now has SNSextras > Settings, with a button that opens the SNSextras page, the page hotkey as SkyrimNet has it, and the page's settings: each module's switch (greyed out when its mod is missing) with its settings, hair, and general. Changes are saved and applied at once, exactly as on the page. Without SKSE Menu Framework nothing changes; the page keeps every setting as before.
