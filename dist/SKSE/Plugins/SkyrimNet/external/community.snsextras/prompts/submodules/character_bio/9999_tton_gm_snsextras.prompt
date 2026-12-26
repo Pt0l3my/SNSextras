@@ -1,0 +1,13 @@
+{# SNSextras natural pregnancy, OStimNet's game master. OStimNet's tton_gm profile (9999_tton_gm), used by its scene
+   evaluations such as the pull-out decision, reads Fertility Mode's ImmersiveEffectsFaction rank and calls her
+   "already expecting a child" from the hour she conceives. While SNSextras' staging says she cannot be sure yet, this
+   note overrides that line; OStimNet's file stays untouched. Nothing is added once she is sure, or with the pregnancy
+   module off.
+   Upstream: SNX:OSTIMNET-FMR-CYCLE SNX:SN-TEMPLATE-FUNCS (see compat/upstream.json) #}
+{%- if render_mode == "tton_gm" -%}
+{%- set _p = snsextras_pregnancy(actorUUID) -%}
+{%- if _p.tracked and _p.pregnant and _p.stage != "knows" -%}
+{%- set _n = decnpc(actorUUID).name %}
+**Pregnancy, as {{ _n }} knows it (this overrides any "already pregnant" line in her profile):** she conceived only recently and cannot know it yet{% if _p.stage == "suspects" %}; she has begun to wonder, but she is not sure{% elif _p.stage == "signs" %}; her bleeding is late, but she does not know why{% endif %}. No one in the scene knows. Weigh her choices as she sees her own chances, and do not mention, narrate or reason from the pregnancy.
+{% endif -%}
+{%- endif -%}

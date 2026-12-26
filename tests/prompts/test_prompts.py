@@ -320,5 +320,28 @@ pcheck('module off: announcement as M.A.R.A.S', ANN, pworld(vars={'originator': 
 pcheck('module off: she knows, father named', BIO, pworld(vars=FULL, settings=OFF, preg={'101': preg('knows')}),
        want=['The father is Dragonborn.'])
 
+# ---------------- OStimNet's "already expecting" line, overridden while she cannot know ----------------
+U503 = L + '/prompts/submodules/user_final_instructions/0503_snsextras_conception.prompt'
+GM = L + '/prompts/submodules/character_bio/9999_tton_gm_snsextras.prompt'
+SPK = {'npc': {'name': 'Mirabelle Ervine', 'UUID': 101}}
+INSCENE = {'101': {'name': 'Mirabelle Ervine', 'scene': True}, '102': {'name': 'Savos Aren'}}
+CLAIM = ('is with child', 'she is sure', 'Dragonborn', 'father')
+pcheck('0503: conceived, in scene -> override', U503, pworld(vars=SPK, actors=INSCENE, preg={'101': preg('none', progress=0.01)}),
+       want=['What Mirabelle Ervine knows of her own body (this overrides any "already pregnant"', 'no way to know whether she has conceived',
+             'chances before still holds for her. She does not say, think or assume'], absent=CLAIM)
+pcheck('0503: signs', U503, pworld(vars=SPK, actors=INSCENE, preg={'101': preg('signs')}), want=['bleeding is late', 'does not know why'], absent=CLAIM)
+pcheck('0503: suspects', U503, pworld(vars=SPK, actors=INSCENE, preg={'101': preg('suspects')}), want=['begun to wonder', 'not sure'], absent=CLAIM)
+pcheck('0503: knows -> nothing', U503, pworld(vars=SPK, actors=INSCENE, preg={'101': preg('knows')}), empty=True)
+pcheck('0503: not in a scene -> nothing', U503, pworld(vars=SPK, preg={'101': preg('none')}), empty=True)
+pcheck('0503: not pregnant -> nothing', U503, pworld(vars=SPK, actors=INSCENE, preg={'101': preg(pregnant=False, cycle='fertile')}), empty=True)
+pcheck('0503: not tracked -> nothing', U503, pworld(vars=SPK, actors=INSCENE), empty=True)
+pcheck('0503: module off (knows at once) -> nothing', U503, pworld(vars=SPK, actors=INSCENE, settings=OFF, preg={'101': preg('knows')}), empty=True)
+GMV = {'actorUUID': 101, 'render_mode': 'tton_gm'}
+pcheck('gm: conceived -> override', GM, pworld(vars=GMV, preg={'101': preg('none')}),
+       want=['Pregnancy, as Mirabelle Ervine knows it (this overrides any "already pregnant" line', 'cannot know it yet. No one in the scene knows.'], absent=CLAIM)
+pcheck('gm: suspects', GM, pworld(vars=GMV, preg={'101': preg('suspects')}), want=['cannot know it yet; she has begun to wonder'])
+pcheck('gm: knows -> nothing', GM, pworld(vars=GMV, preg={'101': preg('knows')}), empty=True)
+pcheck('gm: other modes -> nothing', GM, pworld(vars=FULL, preg={'101': preg('none')}), empty=True)
+
 print(f'{passed} passed, {failed} failed')
 sys.exit(1 if failed else 0)

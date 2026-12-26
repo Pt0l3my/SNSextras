@@ -1,0 +1,13 @@
+{# SNSextras natural pregnancy, OStimNet scenes. OStimNet's sex instructions (0502_sex) and its pull-out action read
+   Fertility Mode's ImmersiveEffectsFaction rank, and from the hour she conceives they tell the model she is "already
+   expecting a child", so she can know at once and say so. While SNSextras' staging says she cannot be sure yet, this note,
+   which renders right after OStimNet's 0502, overrides that line; OStimNet's own files stay untouched. Nothing is added
+   once she is sure, or with the pregnancy module off (she then knows from conception, as OStimNet has it).
+   Upstream: SNX:OSTIMNET-FMR-CYCLE SNX:OSTIMNET-SCENES SNX:SN-TEMPLATE-FUNCS (see compat/upstream.json) #}
+{%- set _p = snsextras_pregnancy(npc.UUID) -%}
+{%- if _p.tracked and _p.pregnant and _p.stage != "knows" -%}
+{%- if ostimnet_actor_scene(npc.UUID).scene -%}
+{%- set _n = decnpc(npc.UUID).name %}
+**What {{ _n }} knows of her own body (this overrides any "already pregnant" or "already expecting a child" line in the scene notes or the actions):** {% if _p.stage == "suspects" %}{{ _n }} has begun to wonder whether she might be with child, but she is not sure, and she keeps the thought to herself unless she chooses to share it.{% elif _p.stage == "signs" %}{{ _n }}'s bleeding is late and she feels a little off, but she does not know why and does not take it for a pregnancy.{% else %}{{ _n }} has no way to know whether she has conceived: nothing has changed that she could notice.{% endif %}{{ " " }}Whatever she believed about her chances before still holds for her. She does not say, think or assume that she is pregnant or already carrying a child.
+{% endif -%}
+{%- endif -%}

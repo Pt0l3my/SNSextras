@@ -1,3 +1,9 @@
+SNSextras 1.6.6: OStimNet no longer tells a woman she is pregnant the hour she conceives.
+
+- **Natural pregnancy in OStim scenes.** OStimNet reads Fertility Mode itself. From the moment FMR records a conception, its sex instructions, its pull-out action and its game-master profile say she is "already expecting a child", so she could know straight away, mid-scene, and say so. SNSextras now adds a note right after that line, while its staging says she cannot know yet: she has no way to tell whether she has conceived (or, later, her bleeding is late and she does not know why, or she has begun to wonder but is not sure). Whatever she believed about her chances before still holds, and she does not say or think she is pregnant. Once she is sure, the note goes and OStimNet's line stands. OStimNet's own files are not replaced. With the pregnancy module off she knows from conception, as before.
+- A memory SkyrimNet already saved from such a line stays until you delete it in SkyrimNet's memory editor.
+- Includes 1.6.5 (bigger tick boxes in the hair editor) and earlier.
+
 SNSextras 1.6.5: bigger tick boxes in the hair editor, "hair" meshes ticked by default.
 
 - **Bigger tick boxes** in the hair editor's mesh list, drawn by the page itself (the host's own checkbox was tiny): a gold box with a tick, a dash for a pack with only some meshes ticked.

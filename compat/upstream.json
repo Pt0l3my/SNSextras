@@ -246,6 +246,39 @@
       ]
     },
     {
+      "label": "OSTIMNET-FMR-CYCLE",
+      "upstream": "ostimnet",
+      "kind": "reads",
+      "summary": "OStimNet's cycle-state lines (FMR's ImmersiveEffectsFaction rank 1-100 = 'already pregnant') in 0502_sex, 9999_tton_gm and the pull-out action; our 0503 and 9999_tton_gm_snsextras override them until she can know, and must render after or beside them",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/external/tetherball88.ostimnet/prompts/submodules/user_final_instructions/0502_sex.prompt",
+          "symbols": [
+            "ImmersiveEffectsFaction",
+            "Cycle state (Already pregnant)"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/external/tetherball88.ostimnet/prompts/submodules/character_bio/9999_tton_gm.prompt",
+          "symbols": [
+            "render_mode == \"tton_gm\"",
+            "ImmersiveEffectsFaction",
+            "Already pregnant"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/external/tetherball88.ostimnet/prompts/ostimnet_actions/ostimnet_action_pullout_decision.prompt",
+          "symbols": [
+            "ImmersiveEffectsFaction",
+            "Already pregnant"
+          ]
+        }
+      ]
+    },
+    {
       "label": "OSTIMNET-OCUM-BIO",
       "upstream": "ostimnet",
       "kind": "extends",

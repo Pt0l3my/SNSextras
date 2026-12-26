@@ -20,7 +20,9 @@ M.A.R.A.S are detected on their own; each module can be switched off, and a modu
   Each step is a percentage of FMR's own pregnancy length. Paternity is not stated outright unless you choose so. Other
   characters notice once it shows. This replaces SeverActions' fertility bio and M.A.R.A.S's pregnancy text, which
   state the pregnancy and the father the moment FMR records a conception. It also holds back M.A.R.A.S's
-  conception-time announcement.
+  conception-time announcement. In an OStim scene, OStimNet reads FMR too and calls her "already expecting a child"
+  from the hour she conceives (in its sex instructions, its pull-out action and its game-master profile); until she
+  can know, SNSextras adds a note right after that line which overrides it, so OStimNet's files stay untouched.
 - **NPC names.** NPCs Names Distributor (NND) leaves an NPC with its generic name for good when anything asks for the
   name before the NPC has loaded in the world. This module gets NND to name those NPCs as they load and after each save
   load; names NPCs already have are kept. It also takes NND's name back out of an NPC's own name when another mod
@@ -159,6 +161,13 @@ For a pregnancy FMR tracks, the woman's condition and paternity are stated once,
 path); the M.A.R.A.S relations text then adds only who knows of it. M.A.R.A.S's "sections below supersede..." note
 (its `0602_maras_relations.prompt`, also replaced) is printed only when a relations section follows: M.A.R.A.S prints it
 whenever it has any data on a character, which left orphaned notes in prompts.
+
+OStimNet reads FMR's `ImmersiveEffectsFaction` rank on its own, and ranks 1 to 100 make its cycle-state line say she is
+"already expecting a child": in its sex instructions (`0502_sex.prompt`), its pull-out action and its game-master
+profile (`9999_tton_gm.prompt`). Those files are not replaced. Until she is sure, two SNSextras parts override that line:
+`user_final_instructions/0503_snsextras_conception.prompt`, rendered right after OStimNet's 0502 while she is in a
+scene, and `character_bio/9999_tton_gm_snsextras.prompt`, beside OStimNet's game-master profile. Both say what she can
+know at her stage and that she does not say or think she is pregnant.
 
 M.A.R.A.S re-registers its `ttm_event` event format on every load. Shortly after each load the DLL registers it again,
 with the same fields and a format that renders the conception announcement as nothing, in scene context, event

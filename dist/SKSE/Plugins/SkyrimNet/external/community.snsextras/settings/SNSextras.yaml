@@ -3,8 +3,8 @@
 # settings, module switches and the mods it found on its own page; this page opens it.
 plugin:
   name: "SNSextras"
-  version: "1.6.5"
-  description: "SNSextras 1.6.5. Its settings, the mods it found with their versions, and a switch per module are on the SNSextras page, which opens in the game: press the hotkey set below, or flip the switch below, press Save and close SkyrimNet's dashboard."
+  version: "1.6.6"
+  description: "SNSextras 1.6.6. Its settings, the mods it found with their versions, and a switch per module are on the SNSextras page, which opens in the game: press the hotkey set below, or flip the switch below, press Save and close SkyrimNet's dashboard."
 
 schema:
   fields:
